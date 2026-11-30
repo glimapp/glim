@@ -1,3 +1,7 @@
+(property_declaration name: (identifier) @property)
+(field_declaration (variable_declaration (variable_declarator name: (identifier) @property)))
+(attribute name: (identifier) @attribute)
+
 ; Basic highlighting using the bundled Tree-sitter grammar.
 (comment) @comment
 (character_literal) @string

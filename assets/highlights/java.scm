@@ -1,0 +1,5 @@
+(field_declaration declarator: (variable_declarator name: (identifier) @property))
+(field_access field: (identifier) @property)
+(element_value_pair key: (identifier) @property)
+(enum_constant name: (identifier) @constant)
+(record_declaration name: (identifier) @type)

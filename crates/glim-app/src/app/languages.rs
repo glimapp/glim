@@ -19,6 +19,25 @@ pub fn init() {
                 registry.register(name, &config);
             }
         }
+        if let Some(mut go) = registry.language("go") {
+            go.highlights = go.highlights.replace("@variable.member", "@property").into();
+            registry.register("go", &go);
+        }
+        for (name, highlights) in [
+            ("rust", include_str!("../../../../assets/highlights/rust.scm")),
+            ("python", include_str!("../../../../assets/highlights/python.scm")),
+            ("java", include_str!("../../../../assets/highlights/java.scm")),
+        ] {
+            if let Some(mut config) = registry.language(name) {
+                config.highlights = format!("{highlights}\n{}", config.highlights).into();
+                registry.register(name, &config);
+            }
+        }
+        if let Some(mut css) = registry.language("css") {
+            let extra = include_str!("../../../../assets/highlights/css.scm");
+            css.highlights = format!("{extra}\n{}", css.highlights).into();
+            registry.register("css", &css);
+        }
         let jsx = include_str!("../../../../assets/highlights/jsx.scm");
         let builtins = include_str!("../../../../assets/highlights/javascript-builtins.scm");
         if let Some(mut typescript) = registry.language("typescript") {

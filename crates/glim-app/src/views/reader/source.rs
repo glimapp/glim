@@ -221,9 +221,12 @@ mod format_registry_tests {
         let registry = gpui_kit::component::highlighter::LanguageRegistry::singleton();
         for name in [
             "java",
+            "go",
+            "rust",
             "sql",
             "make",
             "html",
+            "css",
             "c",
             "cpp",
             "python",

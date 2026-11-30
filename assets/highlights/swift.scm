@@ -1,3 +1,6 @@
+(navigation_suffix suffix: (simple_identifier) @property)
+(enum_entry name: (simple_identifier) @constant)
+
 ; Basic highlighting using the bundled Tree-sitter grammar.
 (comment) @comment
 (multiline_comment) @comment
