@@ -265,12 +265,19 @@ fn apply_workspace_surfaces(cx: &mut App) {
     gpui_kit::component::Theme::update(cx, |theme| {
         let strength = if theme.is_dark() { 0.08 } else { 0.06 };
         theme.colors.sidebar = theme.background.blend(theme.foreground.opacity(strength));
-        if let Ok(property) = serde_json::from_value(serde_json::json!({ "color": theme.cyan })) {
-            std::sync::Arc::make_mut(&mut theme.highlight_theme)
-                .style
-                .syntax
-                .property = Some(property);
+        let is_dark = theme.is_dark();
+        let syntax = &mut std::sync::Arc::make_mut(&mut theme.highlight_theme)
+            .style
+            .syntax;
+        let palette = serde_json::from_str::<std::collections::BTreeMap<String, [String; 2]>>(
+            include_str!("../../../../assets/highlights/source-colors.json"),
+        )
+        .expect("embedded source palette");
+        let mut styles = serde_json::to_value(&*syntax).expect("serializable syntax theme");
+        for (role, colors) in palette {
+            styles[role]["color"] = serde_json::json!(colors[usize::from(is_dark)]);
         }
+        *syntax = serde_json::from_value(styles).expect("valid source palette");
     });
 }
 

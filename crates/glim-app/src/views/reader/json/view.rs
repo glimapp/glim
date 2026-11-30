@@ -139,17 +139,22 @@ impl Render for JsonView {
                             let node = &v.nodes[index];
                             let expandable = !node.children.is_empty();
                             let expanded = v.expanded[index] != 0;
+                            let theme = cx.theme();
+                            let syntax = &theme.highlight_theme;
                             let key_color = if depth == 0 {
-                                cx.theme().muted_foreground
+                                theme.muted_foreground
                             } else {
-                                cx.theme().cyan
+                                syntax
+                                    .style("property")
+                                    .and_then(|style| style.color)
+                                    .unwrap_or(theme.foreground)
                             };
                             let color = match node.kind {
-                                "string" => cx.theme().green,
-                                "number" => cx.theme().blue,
-                                "boolean" => cx.theme().magenta,
-                                "null" | "object" | "array" => cx.theme().muted_foreground,
-                                _ => cx.theme().foreground,
+                                "object" | "array" => theme.muted_foreground,
+                                kind => syntax
+                                    .style(if kind == "null" { "constant" } else { kind })
+                                    .and_then(|style| style.color)
+                                    .unwrap_or(theme.foreground),
                             };
                             div()
                                 .id(("json-node", index))

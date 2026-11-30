@@ -1,0 +1,90 @@
+{
+  "property": [
+    "#005f87",
+    "#82cfff"
+  ],
+  "type": [
+    "#007267",
+    "#68d9c4"
+  ],
+  "constructor": [
+    "#007267",
+    "#68d9c4"
+  ],
+  "function": [
+    "#6941a5",
+    "#c4a7ff"
+  ],
+  "attribute": [
+    "#815500",
+    "#e9be78"
+  ],
+  "keyword": [
+    "#852d87",
+    "#e1a1e9"
+  ],
+  "string": [
+    "#236637",
+    "#a6d68f"
+  ],
+  "string.escape": [
+    "#964700",
+    "#ffad79"
+  ],
+  "string.regex": [
+    "#964700",
+    "#ffad79"
+  ],
+  "number": [
+    "#9a4500",
+    "#ffae78"
+  ],
+  "boolean": [
+    "#9c2852",
+    "#ff9ab8"
+  ],
+  "constant": [
+    "#9c2852",
+    "#ff9ab8"
+  ],
+  "comment": [
+    "#5e6c78",
+    "#a1aab8"
+  ],
+  "comment_doc": [
+    "#52636e",
+    "#acb8c7"
+  ],
+  "tag": [
+    "#134c9c",
+    "#91b6ff"
+  ],
+  "operator": [
+    "#6d4277",
+    "#d3addb"
+  ],
+  "punctuation": [
+    "#566371",
+    "#a2acbb"
+  ],
+  "punctuation.bracket": [
+    "#465566",
+    "#b7c2d2"
+  ],
+  "punctuation.delimiter": [
+    "#566371",
+    "#a2acbb"
+  ],
+  "punctuation.special": [
+    "#815500",
+    "#e9be78"
+  ],
+  "variant": [
+    "#9c2852",
+    "#ff9ab8"
+  ],
+  "variable.special": [
+    "#815500",
+    "#e9be78"
+  ]
+}
