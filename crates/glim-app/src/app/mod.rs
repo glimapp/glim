@@ -265,6 +265,12 @@ fn apply_workspace_surfaces(cx: &mut App) {
     gpui_kit::component::Theme::update(cx, |theme| {
         let strength = if theme.is_dark() { 0.08 } else { 0.06 };
         theme.colors.sidebar = theme.background.blend(theme.foreground.opacity(strength));
+        if let Ok(property) = serde_json::from_value(serde_json::json!({ "color": theme.cyan })) {
+            std::sync::Arc::make_mut(&mut theme.highlight_theme)
+                .style
+                .syntax
+                .property = Some(property);
+        }
     });
 }
 

@@ -20,8 +20,13 @@ pub fn init() {
             }
         }
         let jsx = include_str!("../../../../assets/highlights/jsx.scm");
+        let builtins = include_str!("../../../../assets/highlights/javascript-builtins.scm");
+        if let Some(mut typescript) = registry.language("typescript") {
+            typescript.highlights = format!("{builtins}\n{}", typescript.highlights).into();
+            registry.register("typescript", &typescript);
+        }
         if let Some(mut javascript) = registry.language("javascript") {
-            javascript.highlights = format!("{jsx}\n{}", javascript.highlights).into();
+            javascript.highlights = format!("{jsx}\n{builtins}\n{}", javascript.highlights).into();
             registry.register("javascript", &javascript);
         }
         if let (Some(mut tsx), Some(typescript)) =
