@@ -220,7 +220,7 @@ Filename highlighting rules (Dockerfile, `.env`, dot-config names) remain in `la
 | `vega.json` | text / bytes | ConvertedMarkup, StructuredGraph | json | — | — | json / json |
 | `vert` | text / bytes | — | c | — | — | shader / shader |
 | `vtt` | text / bytes | ConvertedMarkup | structured | — | ✓ | subtitles / subtitles |
-| `vue` | text / bytes | — | html | — | — | vue / vue |
+| `vue` | text / bytes | — | vue | — | — | vue / vue |
 | `wal` | sqlite | — | plain | — | ✓ | database / database |
 | `wav` | native | — | plain | Audio | ✓ | audio / audio |
 | `webp` | native, image | — | plain | Images | ✓ | image / image |

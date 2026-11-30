@@ -220,9 +220,34 @@ mod format_registry_tests {
         crate::app::languages::init();
         let registry = gpui_kit::component::highlighter::LanguageRegistry::singleton();
         for name in [
-            "java", "sql", "make", "html", "c", "cpp", "python", "json", "ruby", "php", "csharp",
-            "swift", "kotlin", "lua", "scala", "elixir", "zig", "graphql", "proto", "cmake",
-            "astro", "svelte", "erb", "ejs", "jsdoc",
+            "java",
+            "sql",
+            "make",
+            "html",
+            "c",
+            "cpp",
+            "python",
+            "json",
+            "ruby",
+            "php",
+            "csharp",
+            "swift",
+            "kotlin",
+            "lua",
+            "scala",
+            "elixir",
+            "zig",
+            "graphql",
+            "proto",
+            "cmake",
+            "astro",
+            "svelte",
+            "erb",
+            "ejs",
+            "jsdoc",
+            "javascript",
+            "tsx",
+            "vue",
         ] {
             let grammar = registry
                 .language(name)

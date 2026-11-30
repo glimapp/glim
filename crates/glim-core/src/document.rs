@@ -153,7 +153,7 @@ mod tests {
             ("index.html.erb", "erb"),
             ("index.ejs", "ejs"),
             ("schema.sql", "sql"),
-            ("Component.vue", "html"),
+            ("Component.vue", "vue"),
             ("material.mtlx", "html"),
             ("shader.glsl", "c"),
             ("kernel.cu", "cpp"),

@@ -350,6 +350,7 @@
       "less",
       "scss"
     ],
+    "vue": ["vue"],
     "html": [
       "opml",
       "drawio",
@@ -357,7 +358,6 @@
       "kml",
       "html",
       "htm",
-      "vue",
       "xml",
       "xsd",
       "xsl",

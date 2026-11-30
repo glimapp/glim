@@ -336,7 +336,7 @@ static LANGUAGES: &[(&str, &str)] = &[
     ("twig", "jinja"),
     ("vert", "c"),
     ("vtt", "structured"),
-    ("vue", "html"),
+    ("vue", "vue"),
     ("xml", "html"),
     ("xsd", "html"),
     ("xsl", "html"),

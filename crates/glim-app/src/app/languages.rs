@@ -19,6 +19,27 @@ pub fn init() {
                 registry.register(name, &config);
             }
         }
+        let jsx = include_str!("../../../../assets/highlights/jsx.scm");
+        if let Some(mut javascript) = registry.language("javascript") {
+            javascript.highlights = format!("{jsx}\n{}", javascript.highlights).into();
+            registry.register("javascript", &javascript);
+        }
+        if let (Some(mut tsx), Some(typescript)) =
+            (registry.language("tsx"), registry.language("typescript"))
+        {
+            tsx.highlights = format!("{jsx}\n{}", typescript.highlights).into();
+            tsx.injections = typescript.injections;
+            tsx.injection_languages = typescript.injection_languages;
+            registry.register("tsx", &tsx);
+        }
+        if let Some(mut vue) = registry.language("html") {
+            vue.name = "vue".into();
+            vue.injections = include_str!("../../../../assets/highlights/vue-injections.scm").into();
+            vue.injection_languages = ["javascript", "typescript", "tsx", "css"]
+                .map(Into::into)
+                .to_vec();
+            registry.register("vue", &vue);
+        }
         // The toolkit currently uses JavaScript injections for both EJS and ERB.
         if let Some(mut config) = registry.language("erb") {
             config.injections = r#"
