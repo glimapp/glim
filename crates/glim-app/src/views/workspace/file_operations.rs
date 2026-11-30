@@ -258,9 +258,7 @@ impl Workspace {
                 retained_tabs += 1;
                 if let Some(editor) = reader.editor() {
                     let id = editor.entity_id();
-                    if let Some(observed) = self.editor_observations.get_mut(&id) {
-                        observed.cancel_autosave();
-                    }
+                    self.editor_observers.cancel_pending(id);
                     self.save_queue.retain(|queued| *queued != id);
                 }
             }

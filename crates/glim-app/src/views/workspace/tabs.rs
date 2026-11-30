@@ -1282,9 +1282,9 @@ mod tests {
             let destination = destination.read(cx);
             let editor_id = editor.entity_id();
             assert!(source.tabs.is_empty());
-            assert_eq!(source.observed_recovery_key(editor_id), None);
+            assert_eq!(source.editor_observers.recovery_key(editor_id), None);
             assert_eq!(
-                destination.observed_recovery_key(editor_id),
+                destination.editor_observers.recovery_key(editor_id),
                 Some(Some(recovery_key.as_str()))
             );
             let reader = destination.active_reader().unwrap();

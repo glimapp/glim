@@ -2,7 +2,7 @@ use super::Workspace;
 use anyhow::Context as _;
 use glim_services::workspace::FolderSnapshot;
 use gpui_kit::*;
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 pub(super) enum DiscardAction {
     CloseTab(usize),
@@ -16,16 +16,28 @@ pub(super) struct CloseRequest {
     action: DiscardAction,
     discarded: Vec<EntityId>,
 }
-pub(super) struct EditorObservation {
+#[derive(Default)]
+pub(super) struct EditorObservers(HashMap<EntityId, EditorObserver>);
+
+struct EditorObserver {
     _subscription: Subscription,
     pending_save: Option<Task<()>>,
-    observed_recovery_key: Option<String>,
+    recovery_key: Option<String>,
     reported_editing: bool,
 }
 
-impl EditorObservation {
-    pub(super) fn cancel_autosave(&mut self) {
-        self.pending_save = None;
+impl EditorObservers {
+    pub(super) fn cancel_pending(&mut self, id: EntityId) {
+        if let Some(observer) = self.0.get_mut(&id) {
+            observer.pending_save = None;
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn recovery_key(&self, id: EntityId) -> Option<Option<&str>> {
+        self.0
+            .get(&id)
+            .map(|observer| observer.recovery_key.as_deref())
     }
 }
 
@@ -62,8 +74,8 @@ impl Workspace {
                 crate::app::recovery::remove(key, cx);
             }
         }
-        for observed in self.editor_observations.values_mut() {
-            observed.observed_recovery_key = None;
+        for observer in self.editor_observers.0.values_mut() {
+            observer.recovery_key = None;
         }
     }
     fn cancel_close_request(&mut self, cx: &mut Context<Self>) {
@@ -94,7 +106,7 @@ impl Workspace {
         self.save_cancel = None;
         if let Some(id) = self.saving {
             self.save_queue.retain(|queued| *queued != id);
-            self.cancel_editor_autosave(id);
+            self.editor_observers.cancel_pending(id);
         }
         cx.notify();
     }
@@ -213,66 +225,53 @@ impl Workspace {
         }
     }
 
-    pub(super) fn cancel_editor_autosave(&mut self, id: EntityId) {
-        if let Some(observed) = self.editor_observations.get_mut(&id) {
-            observed.cancel_autosave();
-        }
-    }
-
     pub(super) fn release_editor_for_handoff(&mut self, id: EntityId) {
-        // The destination will observe the document's existing recovery key.
-        self.editor_observations.remove(&id);
+        // The destination takes over the same recovery record.
+        self.editor_observers.0.remove(&id);
         self.save_queue.retain(|queued| *queued != id);
     }
 
-    #[cfg(test)]
-    pub(super) fn observed_recovery_key(&self, id: EntityId) -> Option<Option<&str>> {
-        self.editor_observations
-            .get(&id)
-            .map(|observed| observed.observed_recovery_key.as_deref())
-    }
-
     pub(super) fn observe_autosave(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let mut present = HashSet::with_capacity(self.tabs.len());
+        let mut previous = std::mem::take(&mut self.editor_observers.0);
         for reader in &self.tabs {
             let Some(editor) = reader.editor() else {
                 continue;
             };
             let id = editor.entity_id();
-            present.insert(id);
-            let observed = self.editor_observations.entry(id).or_insert_with(|| {
-                let subscription =
-                    cx.subscribe_in(&editor, window, move |view, _, event, window, cx| {
-                        if matches!(event, gpui_kit::component::input::InputEvent::Change) {
-                            view.editor_changed(id, window, cx);
-                        }
-                    });
-                EditorObservation {
-                    _subscription: subscription,
-                    pending_save: None,
-                    observed_recovery_key: None,
-                    reported_editing: false,
-                }
+            let observer = self.editor_observers.0.entry(id).or_insert_with(|| {
+                previous.remove(&id).unwrap_or_else(|| {
+                    let subscription =
+                        cx.subscribe_in(&editor, window, move |view, _, event, window, cx| {
+                            if matches!(event, gpui_kit::component::input::InputEvent::Change) {
+                                view.editor_changed(id, window, cx);
+                            }
+                        });
+                    EditorObserver {
+                        _subscription: subscription,
+                        pending_save: None,
+                        recovery_key: None,
+                        reported_editing: false,
+                    }
+                })
             });
-            let recovery_key = &reader.document.recovery_key;
-            if &observed.observed_recovery_key != recovery_key {
-                if let Some(old) = &observed.observed_recovery_key {
-                    crate::app::recovery::remove(old, cx);
+            if observer.recovery_key != reader.document.recovery_key {
+                if let Some(key) = &observer.recovery_key {
+                    crate::app::recovery::remove(key, cx);
                 }
-                observed.observed_recovery_key.clone_from(recovery_key);
+                observer
+                    .recovery_key
+                    .clone_from(&reader.document.recovery_key);
             }
         }
-        self.editor_observations.retain(|id, observed| {
-            let keep = present.contains(id);
-            if !keep && let Some(key) = &observed.observed_recovery_key {
+        for observer in previous.into_values() {
+            if let Some(key) = &observer.recovery_key {
                 crate::app::recovery::remove(key, cx);
             }
-            keep
-        });
+        }
     }
 
     fn editor_changed(&mut self, id: EntityId, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(observed) = self.editor_observations.get_mut(&id) else {
+        let Some(observer) = self.editor_observers.0.get_mut(&id) else {
             return;
         };
         let Some(reader) = self.tabs.iter().find(|reader| {
@@ -282,7 +281,7 @@ impl Workspace {
         }) else {
             return;
         };
-        if !std::mem::replace(&mut observed.reported_editing, true) {
+        if !std::mem::replace(&mut observer.reported_editing, true) {
             glim_services::telemetry::file_event(
                 "editing_started",
                 &reader.document.path,
@@ -292,25 +291,24 @@ impl Workspace {
                 )],
             );
         }
-        let autosave = reader.document.autosave_enabled();
+        let autosave_enabled = reader.document.autosave_enabled();
         self.edit_revision = self.edit_revision.wrapping_add(1);
         if let Some(request) = &mut self.close_request {
             request.discarded.retain(|discarded| *discarded != id);
         }
         self.checkpoint_editor(id, cx);
-        if !autosave {
-            return;
-        }
-        let task = cx.spawn_in(window, async move |view, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(800))
-                .await;
-            let _ = view.update_in(cx, |view, window, cx| {
-                view.save_editor(id, window, cx);
+        if autosave_enabled {
+            let task = cx.spawn_in(window, async move |view, cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(800))
+                    .await;
+                let _ = view.update_in(cx, |view, window, cx| {
+                    view.save_editor(id, window, cx);
+                });
             });
-        });
-        if let Some(observed) = self.editor_observations.get_mut(&id) {
-            observed.pending_save = Some(task);
+            if let Some(observer) = self.editor_observers.0.get_mut(&id) {
+                observer.pending_save = Some(task);
+            }
         }
     }
 
@@ -961,7 +959,7 @@ impl Workspace {
     ) {
         self.discard_recovery(cx);
         self.tabs.clear();
-        self.editor_observations.clear();
+        self.editor_observers.0.clear();
         self.save_queue.clear();
         self.active = None;
         self.history.clear();
@@ -1047,9 +1045,10 @@ mod tests {
         .unwrap();
         assert!(cx.update(|cx| {
             view.read(cx)
-                .editor_observations
+                .editor_observers
+                .0
                 .get(&editor.entity_id())
-                .is_some_and(|observed| observed.pending_save.is_some())
+                .is_some_and(|observer| observer.pending_save.is_some())
         }));
         // A debounce callback targets the edited document even after leaving its tab.
         cx.update_window(handle, |_, _, cx| {
