@@ -33,3 +33,10 @@
 
 ((style_element (raw_text) @injection.content)
  (#set! injection.language "css"))
+
+
+((attribute
+  (attribute_name) @_directive
+  (quoted_attribute_value (attribute_value) @injection.content))
+ (#match? @_directive "^(:|@|v-bind:|v-on:|v-if$|v-else-if$|v-show$|v-model($|[.:]))")
+ (#set! injection.language "typescript"))

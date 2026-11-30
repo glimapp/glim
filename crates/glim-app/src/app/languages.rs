@@ -32,6 +32,15 @@ pub fn init() {
             tsx.injection_languages = typescript.injection_languages;
             registry.register("tsx", &tsx);
         }
+        if let Some(mut astro) = registry.language("astro") {
+            astro.injections = include_str!("../../../../assets/highlights/astro-injections.scm").into();
+            astro.injection_languages.push("tsx".into());
+            registry.register("astro", &astro);
+        }
+        if let Some(mut svelte) = registry.language("svelte") {
+            svelte.injections = include_str!("../../../../assets/highlights/svelte-injections.scm").into();
+            registry.register("svelte", &svelte);
+        }
         if let Some(mut vue) = registry.language("html") {
             vue.name = "vue".into();
             vue.injections = include_str!("../../../../assets/highlights/vue-injections.scm").into();

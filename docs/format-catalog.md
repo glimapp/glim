@@ -122,6 +122,7 @@ Filename highlighting rules (Dockerfile, `.env`, dot-config names) remain in `la
 | `m4v` | native | — | plain | Video | ✓ | video / video |
 | `markdown` | text / bytes | Markdown | markdown | Markdown | ✓ | markdown / markdown |
 | `md` | text / bytes | Markdown | markdown | Markdown | ✓ | markdown / markdown |
+| `mdx` | text / bytes | — | markdown | — | — | mdx / mdx |
 | `metal` | text / bytes | — | cpp | — | — | file / file |
 | `mjs` | text / bytes | — | javascript | — | — | javascript / javascript |
 | `mk` | text / bytes | — | make | — | — | makefile / makefile |
@@ -148,6 +149,7 @@ Filename highlighting rules (Dockerfile, `.env`, dot-config names) remain in `la
 | `otc` | native | — | plain | Fonts | ✓ | font / font |
 | `otf` | native | — | plain | Fonts | ✓ | font / font |
 | `pages` | native | — | plain | Pages | ✓ | word / word |
+| `pcss` | text / bytes | — | css | — | — | postcss / postcss |
 | `pdf` | native | — | plain | PDF | ✓ | pdf / pdf |
 | `php` | text / bytes | — | php | Source Code | ✓ | php / php |
 | `php3` | text / bytes | — | php | — | — | file / file |
@@ -223,6 +225,7 @@ Filename highlighting rules (Dockerfile, `.env`, dot-config names) remain in `la
 | `vue` | text / bytes | — | vue | — | — | vue / vue |
 | `wal` | sqlite | — | plain | — | ✓ | database / database |
 | `wav` | native | — | plain | Audio | ✓ | audio / audio |
+| `webmanifest` | text / bytes | StructuredGraph | json | — | — | json / json |
 | `webp` | native, image | — | plain | Images | ✓ | image / image |
 | `xar` | archive | — | plain | Archives | ✓ | zip / zip |
 | `xls` | native | — | plain | Excel | ✓ | table / table |

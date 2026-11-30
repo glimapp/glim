@@ -194,7 +194,7 @@ impl FormatSet {
             },
             Self::StructuredGraph => FormatRule {
                 #[rustfmt::skip]
-                suffixes: &["json", "jsonc", "json5", "jsonl", "ndjson", "yaml", "yml", "csv", "tsv", "xml"],
+                suffixes: &["json", "webmanifest", "jsonc", "json5", "jsonl", "ndjson", "yaml", "yml", "csv", "tsv", "xml"],
                 #[rustfmt::skip]
                 tails: &[],
                 filename_suffix: false,
@@ -282,6 +282,7 @@ static LANGUAGES: &[(&str, &str)] = &[
     ("m", "structured"),
     ("markdown", "markdown"),
     ("md", "markdown"),
+    ("mdx", "markdown"),
     ("metal", "cpp"),
     ("mjs", "javascript"),
     ("mk", "make"),
@@ -296,6 +297,7 @@ static LANGUAGES: &[(&str, &str)] = &[
     ("opml", "html"),
     ("org", "structured"),
     ("osl", "c"),
+    ("pcss", "css"),
     ("php", "php"),
     ("php3", "php"),
     ("php4", "php"),
@@ -337,6 +339,7 @@ static LANGUAGES: &[(&str, &str)] = &[
     ("vert", "c"),
     ("vtt", "structured"),
     ("vue", "vue"),
+    ("webmanifest", "json"),
     ("xml", "html"),
     ("xsd", "html"),
     ("xsl", "html"),

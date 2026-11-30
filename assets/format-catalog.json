@@ -223,6 +223,7 @@
     "StructuredGraph": {
       "suffixes": [
         "json",
+        "webmanifest",
         "jsonc",
         "json5",
         "jsonl",
@@ -301,6 +302,7 @@
     ],
     "json": [
       "json",
+      "webmanifest",
       "jsonc",
       "json5",
       "ndjson",
@@ -348,7 +350,8 @@
     "css": [
       "css",
       "less",
-      "scss"
+      "scss",
+      "pcss"
     ],
     "vue": ["vue"],
     "html": [
@@ -451,7 +454,8 @@
     ],
     "markdown": [
       "md",
-      "markdown"
+      "markdown",
+      "mdx"
     ]
   },
   "providers": [
