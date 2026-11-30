@@ -139,22 +139,26 @@ impl Render for JsonView {
                             let node = &v.nodes[index];
                             let expandable = !node.children.is_empty();
                             let expanded = v.expanded[index] != 0;
+                            let key_color = if depth == 0 {
+                                cx.theme().muted_foreground
+                            } else {
+                                cx.theme().cyan
+                            };
                             let color = match node.kind {
                                 "string" => cx.theme().green,
                                 "number" => cx.theme().blue,
                                 "boolean" => cx.theme().magenta,
-                                _ => cx.theme().muted_foreground,
+                                "null" | "object" | "array" => cx.theme().muted_foreground,
+                                _ => cx.theme().foreground,
                             };
                             div()
                                 .id(("json-node", index))
                                 .flex()
                                 .items_center()
-                                .gap_2()
-                                .h(px(32.))
+                                .gap_1()
+                                .h(px(26.))
                                 .font_family("Menlo")
-                                .when(row % 2 == 1, |row| {
-                                    row.bg(cx.theme().foreground.opacity(0.025))
-                                })
+                                .hover(|row| row.bg(cx.theme().list_hover))
                                 .pl(px(12. + depth.min(20) as f32 * 16.))
                                 .pr_3()
                                 .text_sm()
@@ -185,10 +189,15 @@ impl Render for JsonView {
                                     div()
                                         .max_w(relative(0.45))
                                         .truncate()
-                                        .text_color(cx.theme().blue)
+                                        .text_color(key_color)
                                         .child(node.key.clone()),
                                 )
-                                .child(div().text_color(cx.theme().muted_foreground).child(":"))
+                                .child(
+                                    div()
+                                        .flex_shrink_0()
+                                        .text_color(cx.theme().muted_foreground)
+                                        .child(":"),
+                                )
                                 .child(
                                     div()
                                         .flex_1()
