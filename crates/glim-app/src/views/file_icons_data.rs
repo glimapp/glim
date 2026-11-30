@@ -2686,7 +2686,7 @@ pub(super) static EXTENSIONS: &[(&str, &str, &str)] = &[
     ("elm", "elm", "elm"),
     ("eml", "email", "email"),
     ("emlx", "email", "email"),
-    ("enc", "audio", "audio"),
+    ("enc", "lock", "lock"),
     ("ent", "xml", "xml"),
     ("env", "tune", "tune"),
     ("eot", "font", "font"),

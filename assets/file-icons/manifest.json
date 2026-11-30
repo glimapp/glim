@@ -10631,8 +10631,8 @@
       "light": "email"
     },
     "enc": {
-      "dark": "audio",
-      "light": "audio"
+      "dark": "lock",
+      "light": "lock"
     },
     "ent": {
       "dark": "xml",

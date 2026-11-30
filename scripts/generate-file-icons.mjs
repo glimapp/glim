@@ -17,7 +17,7 @@ if (pkg.name !== 'material-icon-theme' || pkg.version !== version) throw new Err
 const upstream = JSON.parse(await readFile(path.join(source, 'dist/material-icons.json'), 'utf8'));
 const definitions = upstream.iconDefinitions;
 const names = { ...upstream.fileNames };
-const extensions = { ...upstream.fileExtensions };
+const extensions = { ...upstream.fileExtensions, enc: 'lock' };
 // Fill gaps for formats Glim reads, plus common macOS and engineering files.
 Object.assign(names, { 'cargo.toml': 'rust', 'cargo.lock': 'lock', '.env': 'tune' });
 for (const [icon, suffixes] of Object.entries({
@@ -39,7 +39,7 @@ const rows = (mapping, lightMapping = {}) => Object.entries(mapping)
   .map(([name, dark]) => [name.toLowerCase(), dark, lightMapping[name] ?? dark])
   .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
 const nameRows = rows(names, upstream.light?.fileNames);
-const extensionRows = rows(extensions, upstream.light?.fileExtensions);
+const extensionRows = rows(extensions, { ...upstream.light?.fileExtensions, enc: extensions.enc });
 // Runtime prefix/context rules reference the same inventory as exact associations.
 const patterns = ['docker', 'tune', 'github-actions-workflow'];
 const used = [...new Set([upstream.file, ...patterns, ...nameRows.flatMap(row => row.slice(1)), ...extensionRows.flatMap(row => row.slice(1))])].sort();
