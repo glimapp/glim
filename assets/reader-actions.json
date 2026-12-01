@@ -89,7 +89,15 @@
       "width": 28
     },
     "format-json": {
-      "group": "graph",
+      "group": "structure",
+      "width": 28
+    },
+    "json-tree-collapse": {
+      "group": "structure",
+      "width": 28
+    },
+    "json-tree-expand": {
+      "group": "structure",
       "width": 28
     },
     "graph-out": {
@@ -287,7 +295,6 @@
     ],
     "graph": [
       "graph-mode",
-      "format-json",
       "graph-out",
       "graph-in",
       "graph-reset",
@@ -316,11 +323,15 @@
     ],
     "openapi": [
       "@mode",
+      "format-json",
       "@find",
       "@window"
     ],
     "json": [
       "@mode",
+      "format-json",
+      "json-tree-collapse",
+      "json-tree-expand",
       "@find",
       "@graph",
       "status",

@@ -204,6 +204,41 @@ impl Reader {
     pub fn is_json(&self) -> bool {
         self.projection.as_ref().is_some_and(Projection::is_json)
     }
+    pub(crate) fn json_format_enabled(&self, cx: &App) -> Option<bool> {
+        if self.is_openapi() && self.mode() == ReaderMode::Preview {
+            return None;
+        }
+        self.structured_controls
+            .as_ref()?
+            .read(cx)
+            .format_enabled(cx)
+    }
+    pub(crate) fn format_json(&self, window: &mut Window, cx: &mut App) {
+        if self.json_format_enabled(cx) == Some(true)
+            && let Some(controls) = &self.structured_controls
+        {
+            controls.update(cx, |controls, cx| controls.format(window, cx));
+        }
+    }
+    fn visible_json_tree(&self, cx: &App) -> Option<&Entity<super::json::JsonTree>> {
+        if self
+            .structured_controls
+            .as_ref()
+            .is_some_and(|controls| controls.read(cx).graph_visible())
+        {
+            return None;
+        }
+        self.projection.as_ref()?.visible_json_tree()
+    }
+    pub(crate) fn json_tree_fold_enabled(&self, cx: &App) -> bool {
+        self.visible_json_tree(cx)
+            .is_some_and(|tree| tree.read(cx).can_fold(cx))
+    }
+    pub(crate) fn fold_json_tree(&self, expanded: bool, cx: &mut App) {
+        if let Some(tree) = self.visible_json_tree(cx) {
+            tree.update(cx, |tree, cx| tree.fold_all(expanded, cx));
+        }
+    }
     pub fn is_openapi(&self) -> bool {
         self.projection.as_ref().is_some_and(Projection::is_openapi)
     }

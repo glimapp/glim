@@ -68,6 +68,12 @@ impl Projection {
     pub fn is_json(&self) -> bool {
         matches!(self.view, View::Json(_))
     }
+    pub fn visible_json_tree(&self) -> Option<&Entity<JsonTree>> {
+        match &self.view {
+            View::Json(tree) if self.visible && self.error.is_none() => Some(tree),
+            _ => None,
+        }
+    }
     pub fn visible(&self) -> bool {
         self.visible
     }

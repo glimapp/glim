@@ -38,6 +38,12 @@ impl JsonTree {
     pub fn input_snapshot(&self) -> Option<&Arc<TextSnapshot>> {
         self.loaded_text.as_ref()
     }
+    pub fn can_fold(&self, cx: &App) -> bool {
+        self.view.read(cx).can_fold()
+    }
+    pub fn fold_all(&self, expanded: bool, cx: &mut App) {
+        self.view.update(cx, |view, cx| view.fold_all(expanded, cx));
+    }
     pub fn load(&mut self, text: Arc<TextSnapshot>, cx: &mut Context<Self>) {
         let same = self.loaded_text.as_ref().is_some_and(|old| old == &text);
         if same && !self.suspended {

@@ -2,7 +2,8 @@ use crate::app::reader_jobs::{self, JobClass, Priority};
 use glim_services::locale::tr;
 use gpui_kit::{
     component::{
-        ActiveTheme, Disableable, Selectable, Sizable, button::Button, input::EditorState,
+        ActiveTheme, Disableable, Selectable, Sizable, WindowExt, button::Button,
+        input::EditorState,
     },
     *,
 };
@@ -38,13 +39,27 @@ impl JsonFormat {
         self.task.is_none()
     }
 
-    fn format(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn graph_visible(&self) -> bool {
+        self.visible
+    }
+
+    pub(super) fn format_enabled(&self, cx: &App) -> Option<bool> {
+        let editor = self.editor.as_ref()?;
+        let is_json = self
+            .path
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("json"));
+        (is_json && !self.visible && editor.read(cx).context_menu_capabilities().is_editable())
+            .then_some(self.task.is_none())
+    }
+
+    pub(super) fn format(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.format_enabled(cx) != Some(true) {
+            return;
+        }
         let Some(editor) = self.editor.clone() else {
             return;
         };
-        if self.task.is_some() || !editor.read(cx).context_menu_capabilities().is_editable() {
-            return;
-        }
         let original = editor.read(cx).value().to_string();
         let requested = original.clone();
         self.error = None;
@@ -75,12 +90,19 @@ impl JsonFormat {
                                 editor_entity.update(cx, |editor, cx| {
                                     editor.replace_all(formatted, window, cx)
                                 });
+                                window.push_notification(tr("JSON formatted"), cx);
                             }
                         } else {
-                            view.error = Some(tr("Content changed; click Format again."));
+                            window
+                                .push_notification(tr("Content changed; click Format again."), cx);
                         }
                     }
-                    Err(error) => view.error = Some(format!("{}: {error}", tr("Invalid JSON"))),
+                    Err(error) => super::source::show_text_dialog(
+                        tr("Invalid JSON"),
+                        error.to_string(),
+                        window,
+                        cx,
+                    ),
                 }
                 cx.notify();
             });
@@ -101,7 +123,7 @@ impl JsonFormat {
             cx.notify();
             return;
         }
-        if self.blocked {
+        if self.blocked || self.task.is_some() {
             return;
         }
         self.visible = true;
@@ -148,20 +170,12 @@ impl JsonFormat {
 }
 impl Render for JsonFormat {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let can_format = self
-            .path
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("json"))
-            && self
-                .editor
-                .as_ref()
-                .is_some_and(|e| e.read(cx).context_menu_capabilities().is_editable());
         let mut buttons = super::controls::ActionBindings::new().action(
             "graph-mode",
             Button::new("graph-mode")
                 .small()
-                .disabled(self.blocked && !self.visible)
-                .icon(gpui_kit::assets::IconName::ListTree)
+                .disabled((self.blocked || self.task.is_some()) && !self.visible)
+                .icon(gpui_kit::assets::IconName::Workflow)
                 .selected(self.visible)
                 .tooltip(tr(if self.visible {
                     "Back to document"
@@ -170,17 +184,6 @@ impl Render for JsonFormat {
                 }))
                 .on_click(cx.listener(|view, _, window, cx| view.toggle_graph(window, cx))),
         );
-        if !self.visible && can_format {
-            buttons = buttons.action(
-                "format-json",
-                Button::new("format-json")
-                    .small()
-                    .icon(gpui_kit::assets::IconName::Code)
-                    .tooltip(tr("Format"))
-                    .disabled(self.task.is_some())
-                    .on_click(cx.listener(|view, _, window, cx| view.format(window, cx))),
-            );
-        }
         if let Some(graph) = self.graph.clone().filter(|_| self.visible) {
             use gpui_kit::assets::IconName;
             for (id, label, icon, action) in [

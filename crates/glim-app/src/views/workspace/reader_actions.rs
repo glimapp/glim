@@ -67,6 +67,9 @@ pub(super) enum ToolbarAction {
     Sidebar,
     Preview,
     Source,
+    FormatJson,
+    CollapseJsonTree,
+    ExpandJsonTree,
     WordWrap,
     Find,
     ExportPdf,
@@ -91,6 +94,9 @@ impl ToolbarAction {
             Self::Sidebar => "toggle-sidebar",
             Self::Preview => "reader-preview",
             Self::Source => "reader-source",
+            Self::FormatJson => "format-json",
+            Self::CollapseJsonTree => "json-tree-collapse",
+            Self::ExpandJsonTree => "json-tree-expand",
             Self::WordWrap => "word-wrap",
             Self::Find => "find-in-file",
             Self::ExportPdf => "export-pdf",
@@ -121,6 +127,9 @@ impl ToolbarItem {
             ToolbarAction::Preview if matches!(self.icon, Some(IconName::Rows2)) => "tablecells",
             ToolbarAction::Preview => "eye",
             ToolbarAction::Source => "chevron.left.forwardslash.chevron.right",
+            ToolbarAction::FormatJson => "text.alignleft",
+            ToolbarAction::CollapseJsonTree => "arrow.down.and.line.horizontal.and.arrow.up",
+            ToolbarAction::ExpandJsonTree => "arrow.up.and.line.horizontal.and.arrow.down",
             ToolbarAction::WordWrap => "arrow.turn.down.left",
             ToolbarAction::Find => "magnifyingglass",
             ToolbarAction::ExportPdf | ToolbarAction::OpenInBrowser
@@ -146,6 +155,9 @@ impl ToolbarItem {
             ToolbarAction::Sidebar => ("Toggle Sidebar", Some(IconName::PanelLeft)),
             ToolbarAction::Preview => ("Preview", Some(IconName::Eye)),
             ToolbarAction::Source => ("Source", Some(IconName::Code)),
+            ToolbarAction::FormatJson => ("Format JSON", Some(IconName::TextAlignStart)),
+            ToolbarAction::CollapseJsonTree => ("Collapse all", Some(IconName::FoldVertical)),
+            ToolbarAction::ExpandJsonTree => ("Expand all", Some(IconName::UnfoldVertical)),
             ToolbarAction::WordWrap => ("Word wrap", None),
             ToolbarAction::Find => ("Find in file · ⌘F", Some(IconName::Search)),
             ToolbarAction::ExportPdf => ("Export PDF…", Some(IconName::FileDown)),
@@ -198,6 +210,17 @@ pub(super) fn document_items(
         let mut source = ToolbarItem::new(ToolbarAction::Source);
         source.selected = !preview.selected;
         items.extend([preview, source]);
+    }
+    if let Some(enabled) = reader.json_format_enabled(cx) {
+        let mut format = ToolbarItem::new(ToolbarAction::FormatJson);
+        format.enabled = enabled;
+        items.push(format);
+    }
+    if reader.json_tree_fold_enabled(cx) {
+        items.extend([
+            ToolbarItem::new(ToolbarAction::CollapseJsonTree),
+            ToolbarItem::new(ToolbarAction::ExpandJsonTree),
+        ]);
     }
     if reader.can_word_wrap() {
         let mut wrap = ToolbarItem::new(ToolbarAction::WordWrap);
@@ -623,6 +646,16 @@ impl super::Workspace {
             ToolbarAction::WordWrap => {
                 if self.active_reader().is_some_and(|r| r.can_word_wrap()) {
                     self.toggle_word_wrap(window, cx);
+                }
+            }
+            ToolbarAction::FormatJson => {
+                if let Some(reader) = self.active_reader() {
+                    reader.format_json(window, cx);
+                }
+            }
+            ToolbarAction::CollapseJsonTree | ToolbarAction::ExpandJsonTree => {
+                if let Some(reader) = self.active_reader() {
+                    reader.fold_json_tree(matches!(action, ToolbarAction::ExpandJsonTree), cx);
                 }
             }
             ToolbarAction::FileFullscreen => {
