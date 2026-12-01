@@ -12,7 +12,7 @@ Office documents & PDFs · Ebooks & notes · Images & fonts · Media & subtitles
 
 [Format compatibility](docs/file-format-support.md)
 
-![Glim workspace with a folder sidebar, open file tabs and a Markdown preview](assets/readme/workspace.png)
+![Glim showing the macOS window controls, a collapsed workspace sidebar, the file tree and a Markdown preview](assets/readme/workspace.png)
 
 ## Download
 
@@ -23,3 +23,5 @@ Choose `-macos-arm64.dmg` for Apple Silicon or `-macos-x86_64.dmg` for Intel fro
 The installers use ad-hoc signing and have no Apple notarization. If macOS blocks the first launch, try opening Glim once, then go to **System Settings → Privacy & Security → Open Anyway**. [Apple’s instructions](https://support.apple.com/en-us/102445)
 
 [User guide](docs/user-guide.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
+
+[![DMG download count](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fglimapp%2Fglim%2Frefs%2Fheads%2Fmain%2Fdocs%2Fdownload-stats%2Fdownloads-badge.json&style=flat-square)](docs/download-stats/README.md) · [Download history](docs/download-stats/README.md)

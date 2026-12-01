@@ -12,7 +12,7 @@ Glim 是免费开源的 Mac 文件查看器，支持 Apple Silicon 与 Intel Mac
 
 [查看格式兼容范围](docs/file-format-support.zh-CN.md)
 
-![Glim 工作区，左侧是文件夹，顶部是文件标签，正文显示 Markdown 预览](assets/readme/workspace.png)
+![Glim 显示 macOS 窗口按钮、收起的工作区侧栏、文件树和 Markdown 预览](assets/readme/workspace.png)
 
 ## 下载与安装
 
@@ -23,3 +23,5 @@ Glim 是免费开源的 Mac 文件查看器，支持 Apple Silicon 与 Intel Mac
 安装包使用 ad-hoc 签名，目前尚未通过 Apple 公证。如果系统拦截，先尝试打开一次 Glim，再前往 **系统设置 → 隐私与安全性 → 仍要打开**。[Apple 官方说明](https://support.apple.com/zh-cn/102445)
 
 [使用指南](docs/user-guide.zh-CN.md) · [贡献指南](CONTRIBUTING.md#中文说明) · [MIT 许可证](LICENSE)
+
+[![DMG 安装包下载量](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fglimapp%2Fglim%2Frefs%2Fheads%2Fmain%2Fdocs%2Fdownload-stats%2Fdownloads-badge.json&style=flat-square&label=DMG%20%E4%B8%8B%E8%BD%BD%E9%87%8F)](docs/download-stats/README.md#中文) · [下载历史](docs/download-stats/README.md)
