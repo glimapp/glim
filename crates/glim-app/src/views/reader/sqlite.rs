@@ -1,6 +1,9 @@
 //! Application adapter for SQLite snapshots, queries and retained presentation.
 mod view;
-use self::view::{Detail, DetailState, Navigation, Policy, Request, SqliteView, Status};
+use self::view::{
+    Detail, DetailState, Navigation, Policy, Request, Schema, SchemaField, SqliteView, Status,
+    TableEntry,
+};
 use crate::app::reader_jobs::{self, JobClass, Priority};
 use glim_core::table::SqlitePage;
 use glim_services::{
@@ -10,6 +13,37 @@ use glim_services::{
 };
 use gpui_kit::*;
 use std::{path::PathBuf, sync::Arc};
+
+fn table_entries(database: &Database) -> Vec<TableEntry> {
+    database
+        .relations
+        .iter()
+        .map(|relation| TableEntry {
+            name: relation.name.clone(),
+            is_view: relation.is_view,
+        })
+        .collect()
+}
+
+impl From<browser::Columns> for Schema {
+    fn from(columns: browser::Columns) -> Self {
+        Self {
+            names: columns.names,
+            definition: columns.definition,
+            fields: columns
+                .fields
+                .into_iter()
+                .map(|field| SchemaField {
+                    name: field.name,
+                    declared_type: field.declared_type,
+                    not_null: field.not_null,
+                    default_value: field.default_value,
+                    primary_key: field.primary_key,
+                })
+                .collect(),
+        }
+    }
+}
 
 struct ValueEditor(super::source::SourceReader);
 impl Render for ValueEditor {
@@ -295,7 +329,7 @@ impl SqliteReader {
                     Ok(database) => {
                         view.query.table = database.first_relation();
                         view.view
-                            .update(cx, |table, _| table.set_tables(database.relations.clone()));
+                            .update(cx, |table, _| table.set_tables(table_entries(&database)));
                         view.database = Some(database);
                         view.select_table(cx);
                     }
@@ -397,8 +431,8 @@ impl SqliteReader {
                             more: false,
                         });
                         view.view.update(cx, |table, cx| {
-                            table.set_tables(database.relations.clone());
-                            table.set_schema(columns);
+                            table.set_tables(table_entries(&database));
+                            table.set_schema(columns.map(Schema::from));
                             table.publish(
                                 page,
                                 query.page.saturating_mul(limits::SQLITE_PAGE_ROWS),
@@ -537,7 +571,7 @@ impl SqliteReader {
                         view.query.columns.clone_from(&columns.names);
                         view.view.update(cx, |table, cx| {
                             table.set_columns(columns.names.clone(), cx);
-                            table.set_schema(Some(columns));
+                            table.set_schema(Some(Schema::from(columns)));
                         });
                         view.reload(cx);
                     }

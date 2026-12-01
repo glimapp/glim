@@ -390,6 +390,8 @@ Book chapters, static preview PNGs and read-only pages use reader-owned resource
 
 ### SQLite table browser
 
+The `reader/sqlite` adapter converts service metadata into display data for the table and view list, column filter and schema inspector. It retains query ordering metadata for SQLite requests.
+
 `services/sqlite/browser` queries a private WAL-aware snapshot with rusqlite. `reader/sqlite/view` owns persistent GPUI inputs, a searchable table/view sidebar, and a DataTable that virtualizes rows and columns. A single substring search uses bound values across every column in the full table, including columns outside the visible window. Sorting is executed in SQLite, with rowid/primary-key tie breakers where available. A persistent footer offers first/previous/next/last navigation, page entry and row counts. The 500-row page is a working-set budget, not a total-row limit; there is no application total-column cap. Horizontal scrolling requests bounded column windows. Double-clicked cells open a read-only GPUI editor with text/hex value paging.
 
 Snapshot preparation, metadata, counts, pages and full-value windows execute outside render methods. Each retained task holds a cancellation guard; replacement or view disposal cancels its query through rusqlite's progress handler. Counts run separately so a slow count cannot block the data page. Query timeouts expose an explicit retry with a longer allowance. SQLite sources remain unchanged; recovery can write only the private snapshot. SQLite has no Swift implementation or native-preview routing. Other native formats retain their existing bridges.

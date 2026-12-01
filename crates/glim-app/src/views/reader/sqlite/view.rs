@@ -1,7 +1,6 @@
 //! Retained SQLite presentation consumes prepared cells and emits query requests.
 use crate::views::reader::contract::ReaderHost;
 use glim_core::{resources::TextRows, table::SqlitePage};
-use glim_services::sqlite::browser::{Columns, Relation};
 use gpui_kit::base::Selectable;
 use gpui_kit::{
     component::{
@@ -19,6 +18,25 @@ use gpui_kit::{
     *,
 };
 use std::{ops::Range, sync::Arc};
+
+pub(super) struct TableEntry {
+    pub name: String,
+    pub is_view: bool,
+}
+
+pub(super) struct Schema {
+    pub names: Vec<String>,
+    pub definition: String,
+    pub fields: Vec<SchemaField>,
+}
+
+pub(super) struct SchemaField {
+    pub name: String,
+    pub declared_type: String,
+    pub not_null: bool,
+    pub default_value: Option<String>,
+    pub primary_key: usize,
+}
 
 #[derive(Clone, Copy)]
 pub(super) struct Policy {
@@ -185,8 +203,8 @@ pub(super) struct SqliteView {
     host: ReaderHost,
     policy: Policy,
     pub(super) status: Status,
-    tables: Arc<[Relation]>,
-    schema: Option<Arc<Columns>>,
+    tables: Arc<[TableEntry]>,
+    schema: Option<Arc<Schema>>,
     show_schema: bool,
     filter_open: bool,
     grid: Entity<TableState<Grid>>,
@@ -310,10 +328,10 @@ impl SqliteView {
                 && !matches!(detail.state, DetailState::Failed(_))
         })
     }
-    pub fn set_tables(&mut self, tables: Vec<Relation>) {
+    pub(super) fn set_tables(&mut self, tables: Vec<TableEntry>) {
         self.tables = tables.into();
     }
-    pub fn set_schema(&mut self, schema: Option<Columns>) {
+    pub(super) fn set_schema(&mut self, schema: Option<Schema>) {
         self.schema = schema.map(Arc::new);
     }
     pub fn show_filter(&mut self, toggle: bool, window: &mut Window, cx: &mut Context<Self>) {
