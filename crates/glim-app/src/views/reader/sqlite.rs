@@ -1,6 +1,6 @@
 //! Application adapter for SQLite snapshots, queries and retained presentation.
 mod view;
-use self::view::{Detail, Navigation, Policy, Request, SqliteView, Status};
+use self::view::{Detail, DetailState, Navigation, Policy, Request, SqliteView, Status};
 use crate::app::reader_jobs::{self, JobClass, Priority};
 use glim_core::table::SqlitePage;
 use glim_services::{
@@ -101,8 +101,12 @@ impl SqliteReader {
         cx.notify();
     }
     fn clear_detail(&mut self, cx: &mut App) {
+        self.detail_task = None;
         self.detail = None;
-        self.view.update(cx, |view, _| view.clear_detail());
+        self.view.update(cx, |view, cx| {
+            view.clear_detail();
+            cx.notify();
+        });
     }
     fn apply_search(&mut self, cx: &mut App) {
         if self.query.search == self.search {
@@ -254,7 +258,6 @@ impl SqliteReader {
                 offset,
             } => self.load_value(row, column, offset, window, cx),
             Request::CloseDetail => {
-                self.detail_task = None;
                 self.clear_detail(cx);
                 self.sync(cx);
             }
@@ -384,7 +387,6 @@ impl SqliteReader {
                         // Old snapshot consumers stop before the replacement is published.
                         view.task = None;
                         view.count_task = None;
-                        view.detail_task = None;
                         view.error = None;
                         view.count_error = total.is_none() && !query.table.is_empty();
                         view.total = total;
@@ -455,7 +457,9 @@ impl SqliteReader {
             self.count_task = None;
             self.refresh_task = None;
             self.debounce = None;
-            self.detail_task = None;
+            if self.detail_task.is_some() {
+                self.clear_detail(cx);
+            }
             self.apply_search(cx);
         } else if self.database.is_none() {
             self.open_database(cx);
@@ -480,7 +484,6 @@ impl SqliteReader {
         self.task = None;
         self.count_task = None;
         self.clear_detail(cx);
-        self.detail_task = None;
         self.query.page = 0;
         self.query.start_column = 0;
         self.query.sort = None;
@@ -557,8 +560,6 @@ impl SqliteReader {
         self.count_task = None;
         self.total = None;
         self.count_error = false;
-        self.clear_detail(cx);
-        self.detail_task = None;
         self.load_page(cx);
         self.load_count(cx);
     }
@@ -626,7 +627,6 @@ impl SqliteReader {
         );
         self.task = None;
         self.error = None;
-        self.detail_task = None;
         let Some(db) = self.database.clone() else {
             return;
         };
@@ -679,13 +679,26 @@ impl SqliteReader {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.active {
+        let view = self.view.read(cx);
+        if !self.active
+            || !view.contains_cell(row, column, cx)
+            || view.detail_already_requested(row, column, offset)
+        {
             return;
         }
-        self.detail_task = None;
         let Some(db) = self.database.clone() else {
             return;
         };
+        self.detail = None;
+        self.view.update(cx, |view, cx| {
+            view.publish_detail(Detail {
+                row,
+                column,
+                offset,
+                state: DetailState::Loading,
+            });
+            cx.notify();
+        });
         glim_services::telemetry::reader_feature("sqlite", "cell_detail", []);
         let query = self.query.clone();
         let (cancel, guard) = Cancellation::task();
@@ -722,14 +735,23 @@ impl SqliteReader {
                                 row,
                                 column,
                                 offset,
-                                more,
-                                content: editor.into(),
+                                state: DetailState::Ready {
+                                    more,
+                                    content: editor.into(),
+                                },
                             })
                         });
                     }
                     Err(error) => {
                         glim_services::telemetry::operation_failed("sqlite_load", None, &error);
-                        view.error = Some(error.to_string());
+                        view.view.update(cx, |table, _| {
+                            table.publish_detail(Detail {
+                                row,
+                                column,
+                                offset,
+                                state: DetailState::Failed(error.to_string()),
+                            });
+                        });
                     }
                 }
                 view.sync(cx);

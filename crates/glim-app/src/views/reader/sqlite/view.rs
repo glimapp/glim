@@ -67,8 +67,12 @@ pub(super) struct Detail {
     pub row: usize,
     pub column: usize,
     pub offset: usize,
-    pub more: bool,
-    pub content: AnyView,
+    pub state: DetailState,
+}
+pub(super) enum DetailState {
+    Loading,
+    Ready { content: AnyView, more: bool },
+    Failed(String),
 }
 
 struct Grid {
@@ -79,6 +83,12 @@ struct Grid {
     offset: usize,
     busy: bool,
     column_window: usize,
+}
+impl Grid {
+    fn preview(&self, row: usize, column: usize) -> Option<&str> {
+        let index = column.checked_sub(self.start + 1)?;
+        self.rows.get(row)?.get(index).map(String::as_str)
+    }
 }
 impl TableDelegate for Grid {
     fn columns_count(&self, _: &App) -> usize {
@@ -104,10 +114,7 @@ impl TableDelegate for Grid {
         if col == 0 {
             return (self.offset + row + 1).to_string();
         }
-        col.checked_sub(self.start + 1)
-            .and_then(|index| self.rows.get(row)?.get(index))
-            .cloned()
-            .unwrap_or_default()
+        self.preview(row, col).unwrap_or_default().to_owned()
     }
     fn loading(&self, _: &App) -> bool {
         self.busy && self.rows.is_empty()
@@ -129,10 +136,7 @@ impl TableDelegate for Grid {
         let value = if col == 0 {
             (self.offset + row + 1).to_string()
         } else {
-            col.checked_sub(self.start + 1)
-                .and_then(|index| self.rows.get(row)?.get(index))
-                .cloned()
-                .unwrap_or_else(|| "…".into())
+            self.preview(row, col).unwrap_or("…").to_owned()
         };
         div()
             .truncate()
@@ -219,6 +223,7 @@ impl SqliteView {
                 cx,
             )
             .cell_selectable(true)
+            .row_selectable(false)
             .row_header(false)
         });
         let tr = host.translate;
@@ -261,17 +266,49 @@ impl SqliteView {
         }
     }
     pub fn bind_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.grid_subscription = Some(cx.subscribe_in(&self.grid, window, |_, _, event, _, cx| {
-            if let TableEvent::DoubleClickedCell(row, col) = event
-                && *col > 0
-            {
-                cx.emit(Request::Detail {
-                    row: *row,
-                    column: col - 1,
-                    offset: 0,
-                });
-            }
-        }));
+        self.grid_subscription = Some(cx.subscribe_in(
+            &self.grid,
+            window,
+            |view, grid, event, _, cx| {
+                match *event {
+                    TableEvent::SelectCell(row, 0) => {
+                        grid.update(cx, |grid, cx| grid.set_selected_row(row, cx));
+                    }
+                    TableEvent::DoubleClickedCell(row, col) => {
+                        view.inspect_cell(row, col, cx);
+                    }
+                    TableEvent::SelectCell(row, col)
+                        if view.detail.as_ref().is_some_and(|detail| {
+                            (detail.row, detail.column + 1) != (row, col)
+                        }) =>
+                    {
+                        view.inspect_cell(row, col, cx);
+                    }
+                    _ => {}
+                }
+            },
+        ));
+    }
+    fn inspect_cell(&self, row: usize, col: usize, cx: &mut Context<Self>) -> bool {
+        if col == 0 || !self.contains_cell(row, col - 1, cx) {
+            return false;
+        }
+        cx.emit(Request::Detail {
+            row,
+            column: col - 1,
+            offset: 0,
+        });
+        true
+    }
+    pub fn contains_cell(&self, row: usize, column: usize, cx: &App) -> bool {
+        let grid = self.grid.read(cx).delegate();
+        row < grid.rows.len() && column < grid.columns.len()
+    }
+    pub fn detail_already_requested(&self, row: usize, column: usize, offset: usize) -> bool {
+        self.detail.as_ref().is_some_and(|detail| {
+            (detail.row, detail.column, detail.offset) == (row, column, offset)
+                && !matches!(detail.state, DetailState::Failed(_))
+        })
     }
     pub fn set_tables(&mut self, tables: Vec<Relation>) {
         self.tables = tables.into();
@@ -757,9 +794,30 @@ impl Render for SqliteView {
                 cx,
             )));
         if !show_structure && let Some(detail) = self.detail.as_ref() {
-            let (row, column, offset, more) =
-                (detail.row, detail.column, detail.offset, detail.more);
-            let editor = detail.content.clone().into_any_element();
+            let (row, column, offset) = (detail.row, detail.column, detail.offset);
+            let loading = matches!(detail.state, DetailState::Loading);
+            let more = matches!(detail.state, DetailState::Ready { more: true, .. });
+            let content = match &detail.state {
+                DetailState::Loading => super::super::controls::loading(tr("Loading…"), cx),
+                DetailState::Ready { content, .. } => content.clone().into_any_element(),
+                DetailState::Failed(error) => div()
+                    .p_2()
+                    .text_sm()
+                    .child(error.clone())
+                    .child(
+                        Button::new("sqlite-value-retry")
+                            .small()
+                            .label(tr("Retry"))
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(Request::Detail {
+                                    row,
+                                    column,
+                                    offset,
+                                });
+                            })),
+                    )
+                    .into_any_element(),
+            };
             main = main.child(
                 v_flex()
                     .h(relative(0.36))
@@ -792,7 +850,7 @@ impl Render for SqliteView {
                                     gpui_kit::assets::IconName::ChevronLeft,
                                     tr("Previous page"),
                                 )
-                                .disabled(offset == 0)
+                                .disabled(loading || offset == 0)
                                 .on_click(cx.listener(
                                     move |v, _, _, cx| {
                                         cx.emit(Request::Detail {
@@ -833,16 +891,36 @@ impl Render for SqliteView {
                                 )),
                             ),
                     )
-                    .child(div().flex_1().min_h_0().child(editor)),
+                    .child(div().flex_1().min_h_0().child(content)),
             );
         }
         h_flex()
+            .on_key_down(cx.listener(|view, event: &KeyDownEvent, window, cx| {
+                let grid = view.grid.read(cx);
+                if event.keystroke.key == "enter"
+                    && grid.focus_handle(cx).is_focused(window)
+                    && let Some((row, column)) = grid.selected_cell()
+                    && view.inspect_cell(row, column, cx)
+                {
+                    cx.stop_propagation();
+                }
+            }))
             .on_action(
-                cx.listener(|view, _: &gpui_kit::component::input::Copy, _, cx| {
+                cx.listener(|view, _: &gpui_kit::component::input::Copy, window, cx| {
                     let state = view.grid.read(cx);
+                    if !state.focus_handle(cx).is_focused(window) {
+                        cx.propagate();
+                        return;
+                    }
                     let grid = state.delegate();
                     let value = match state.selection() {
-                        TableSelection::Cell(row, column) => Some(grid.cell_text(row, column, cx)),
+                        TableSelection::Cell(row, 0) => grid
+                            .rows
+                            .get(row)
+                            .map(|_| (grid.offset + row + 1).to_string()),
+                        TableSelection::Cell(row, column) => {
+                            grid.preview(row, column).map(str::to_owned)
+                        }
                         TableSelection::Row(row) => grid.rows.get(row).map(|cells| {
                             cells
                                 .iter()
