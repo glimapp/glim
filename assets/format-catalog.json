@@ -196,6 +196,8 @@
         "vtt",
         "gpx",
         "kml",
+        "mmd",
+        "mermaid",
         "d2",
         "pikchr"
       ]
@@ -792,6 +794,8 @@
         "dhall",
         "kdl",
         "json5",
+        "mmd",
+        "mermaid",
         "d2",
         "pikchr",
         "obj",

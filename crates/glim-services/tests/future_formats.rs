@@ -56,6 +56,23 @@ fn documents_and_structured_data_keep_source_separate() {
     assert!(coordinates.contains("| 116.4 | 39.9 |"));
 }
 #[test]
+fn mermaid_files_project_to_one_diagram_with_frontmatter() {
+    use glim_services::documents::presentation::{MarkupFormat, TextPresentation};
+    let source = "---\nconfig:\n  theme: base\n---\nflowchart TB\n    A[\"禅道\"] --> B\n    %% Embedded fence example\n   ```\n    %% End";
+    for name in ["architecture.MMD", "architecture.mermaid"] {
+        let path = std::path::Path::new(name);
+        assert_eq!(
+            TextPresentation::for_path(path).markup,
+            Some(MarkupFormat::Converted)
+        );
+        let preview = text_formats::markdown(path, source);
+        let diagrams = glim_services::markdown_preview::collect(&preview).unwrap();
+        assert_eq!(diagrams.len(), 1);
+        assert_eq!(diagrams[0].kind, "mermaid");
+        assert_eq!(diagrams[0].source, source);
+    }
+}
+#[test]
 fn malformed_mesh_is_rejected() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("bad.obj");

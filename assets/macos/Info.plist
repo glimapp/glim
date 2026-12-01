@@ -37,6 +37,8 @@
             <string>dhall</string>
             <string>kdl</string>
             <string>json5</string>
+            <string>mmd</string>
+            <string>mermaid</string>
             <string>d2</string>
             <string>pikchr</string>
             <string>obj</string>

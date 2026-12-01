@@ -159,7 +159,7 @@ impl FormatSet {
             },
             Self::ConvertedMarkup => FormatRule {
                 #[rustfmt::skip]
-                suffixes: &["vega.json", "adoc", "org", "rst", "srt", "vtt", "gpx", "kml", "d2", "pikchr"],
+                suffixes: &["vega.json", "adoc", "org", "rst", "srt", "vtt", "gpx", "kml", "mmd", "mermaid", "d2", "pikchr"],
                 #[rustfmt::skip]
                 tails: &[],
                 filename_suffix: false,

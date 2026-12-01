@@ -11,7 +11,7 @@ fn extension(path: &Path) -> String {
 }
 pub fn markdown(path: &Path, text: &str) -> String {
     let ext = extension(path);
-    if matches!(ext.as_str(), "d2" | "pikchr")
+    if matches!(ext.as_str(), "d2" | "pikchr" | "mmd" | "mermaid")
         || path
             .file_name()
             .and_then(|n| n.to_str())
@@ -20,7 +20,12 @@ pub fn markdown(path: &Path, text: &str) -> String {
         let kind = if ext == "json" { "vega" } else { &ext };
         let fence = "`".repeat(
             text.lines()
-                .map(|line| line.chars().take_while(|c| *c == '`').count())
+                .map(|line| {
+                    line.trim_start_matches(' ')
+                        .chars()
+                        .take_while(|c| *c == '`')
+                        .count()
+                })
                 .max()
                 .unwrap_or(0)
                 .max(2)

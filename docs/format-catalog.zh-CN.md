@@ -123,10 +123,12 @@
 | `markdown` | text / bytes | Markdown | markdown | Markdown | ✓ | markdown / markdown |
 | `md` | text / bytes | Markdown | markdown | Markdown | ✓ | markdown / markdown |
 | `mdx` | text / bytes | — | markdown | — | — | mdx / mdx |
+| `mermaid` | text / bytes | ConvertedMarkup | plain | — | ✓ | mermaid / mermaid |
 | `metal` | text / bytes | — | cpp | — | — | file / file |
 | `mjs` | text / bytes | — | javascript | — | — | javascript / javascript |
 | `mk` | text / bytes | — | make | — | — | makefile / makefile |
 | `mkv` | native | — | plain | Video | ✓ | video / video |
+| `mmd` | text / bytes | ConvertedMarkup | plain | — | ✓ | mermaid / mermaid |
 | `mov` | native | — | plain | Video | ✓ | video / video |
 | `mp3` | native | — | plain | Audio | ✓ | audio / audio |
 | `mp4` | native | — | plain | Video | ✓ | video / video |
