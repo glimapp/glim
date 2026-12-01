@@ -16,6 +16,8 @@ PlantUML 的 themes / emoji / OpenIconic 来自固定的 `@plantuml/core` 包。
 
 Salt 常用线框由 `scripts/markdown/salt.js` 的本地 SVG 适配器绘制，不依赖 PlantUML TeaVM 中缺失的 Salt 模块。支持范围和限制见[格式说明](../../docs/file-format-support.zh-CN.md)。`@startdot` 使用已内置 Graphviz；Journey 指定纯 SVG 文字。
 
+Mermaid 块图可在 YAML 头部设置 `config.block.compactRows: true`，让 Glim 按每行的内容确定高度。该模式的 SVG 节点带有 `.compact-block` 类，可用 `themeCSS` 在 `.text-outer-tspan` 上指定 `text-anchor: start` 或 `end`，分别按卡片左边缘或右边缘对齐。
+
 Chen ER 的常用语法通过 `scripts/markdown/chen.js` 转为 DOT，并由内置 Graphviz 布局为 SVG；未支持的 EER 指令会明确报错，适配范围见格式文档。
 
 结果按块独立原子回传，services 只读取新结果并复用系统字体库。Journey 的任务与分区文字根据实际背景选择对比色，避免 SVG 文字模式中的低对比度。

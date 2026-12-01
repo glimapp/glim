@@ -13,6 +13,29 @@ const bundled = await build({
   format: 'esm', splitting: true, chunkNames: 'chunks/[name]-[hash]', platform: 'browser', target: ['safari15', 'chrome100'],
   outdir: output, external: ['./plantuml.js', './themes.js', './c4.min.js'], legalComments: 'linked', metafile: true,
   plugins: [{
+    name: 'mermaid-compact-block-rows',
+    setup(build) {
+      build.onLoad({ filter: /mermaid\/dist\/chunks\/mermaid\.core\/chunk-.*\.mjs$/ }, async ({ path: sourcePath }) => {
+        const source = await readFile(sourcePath, 'utf8');
+        const before = 'var configKeys = new Set(keyify(config, ""));';
+        if (!source.includes(before)) return;
+        // Keep Mermaid's configuration allowlist in place.
+        return { contents: source.replace(before, before + '\nconfigKeys.add("compactRows");'), loader: 'js' };
+      });
+      build.onLoad({ filter: /mermaid\/dist\/chunks\/mermaid\.core\/blockDiagram-.*\.mjs$/ }, async ({ path: sourcePath }) => {
+        const source = await readFile(sourcePath, 'utf8');
+        const before = '  setBlockSizes(root, db2, 0, 0, padding);';
+        if (!source.includes(before)) throw new Error('Mermaid block layout adapter needs review');
+        const positioned = '    block.intersect = node?.intersect;';
+        if (!source.includes(positioned)) throw new Error('Mermaid block label adapter needs review');
+        const adapter = JSON.stringify(path.join(here, 'block-layout.js'));
+        const layout = '  if (getConfig2()?.block?.compactRows === true) sizeCompactBlocks(root, padding);\n  else setBlockSizes(root, db2, 0, 0, padding);';
+        const label = '    if (config.block?.compactRows === true) positionCompactBlockLabel(el.node(), node.padding);';
+        const adapted = source.replace(before, layout).replace(positioned, label + '\n' + positioned);
+        return { contents: `import { sizeCompactBlocks, positionCompactBlockLabel } from ${adapter};\n` + adapted, loader: 'js' };
+      });
+    },
+  }, {
     name: 'd2-webkit-startup',
     setup(build) {
       build.onLoad({ filter: /d2\/dist\/browser\/index\.js$/ }, async ({ path: sourcePath }) => {
