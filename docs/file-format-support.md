@@ -2,9 +2,7 @@
 
 **English** · [简体中文](file-format-support.zh-CN.md) · [Documentation](README.md)
 
-Start with [topics](topics.md) to find a use for Glim. Use this page to check what a specific file can show. Entries are grouped by task, retaining format names for lookup. Coverage applies to Apple Silicon and Intel Macs.
-
-Previews focus on viewing; ordinary UTF-8 source can be edited and saved automatically. Basic previews may show only structure, coordinates or metadata. Support means the behavior listed in each row; specialist layout, editing and execution have separate limits.
+Glim supports 8 categories of file formats on Apple Silicon and Intel Macs. The tables describe what each preview shows. Ordinary UTF-8 source supports basic editing and autosave. [Examples by task](topics.md)
 
 ## Office documents
 
@@ -67,16 +65,23 @@ Previews focus on viewing; ordinary UTF-8 source can be edited and saved automat
 | Binary dotfiles such as `.DS_Store` | Bounded hexadecimal/ASCII preview; no semantic decoding or editing |
 | MATLAB/Stan/HTTP/HCL/Dhall/KDL | Basic lexical coloring and editing; scripts, requests and configurations are not executed |
 
-## Specialist files and archives
+<a id="specialist-files-and-archives"></a>
+
+## 3D, GIS and research files
 
 | Files | Actions and limits |
 | --- | --- |
 | safetensors | Tensor names, shapes, dtypes, parameter counts and metadata from the header; weights are not loaded or executed |
 | OBJ/STL | Static mesh projection; OBJ faces and ASCII/binary STL. No interactive rotation, materials or textures |
 | GPX/KML | Offline coordinate table and XML source; no map tiles or external resources |
+| NPY | v1/v2/v3 headers and a bounded preview of basic little-endian f8/f4/i8/i4/u1 values; other types retain metadata, no pickle execution |
+
+## Archives and compressed files
+
+| Files | Actions and limits |
+| --- | --- |
 | ZIP / TAR and compressed TAR / 7z / RAR / CAB / CPIO / AR / XAR / ISO9660 / LHA | Shared directory browser, entry sizes, folder navigation and cancellable extraction into a separate new workspace without overwriting existing directories. TGZ/TBZ/TBZ2/TXZ/TLZ/TZST/TAZ aliases are accepted; AppleDouble metadata is hidden. Encrypted, multipart and unsupported codec variants report errors |
 | GZ / BZ2 / XZ / LZMA / LZIP / LZ4 / Zstandard / Unix compress | Compressed archives use the same browser; standalone compressed streams display one decompressed file and share extraction controls |
-| NPY | v1/v2/v3 headers and a bounded preview of basic little-endian f8/f4/i8/i4/u1 values; other types retain metadata, no pickle execution |
 
 A `.key` file can also be a text cryptographic key: only ZIP containers and document packages use the Keynote reader; default associations can affect both uses. XMind uses a consistent reading layout without original manual positions, images, attachments, boundaries or summaries. Links do not open automatically.
 

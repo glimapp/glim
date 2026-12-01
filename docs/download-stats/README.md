@@ -2,7 +2,7 @@
 
 Daily snapshots count only `.dmg` installer assets of published GitHub Releases, including prereleases. Draft releases, ZIPs, feeds, checksum files and other attachments are excluded. Automatic-update and verification requests for DMGs are included; counts are downloads, not unique users or installations.
 
-The README badge and both charts share the same daily observation. DMG-only tracking begins on **2026-10-30**, with the cumulative download counts of all currently published DMG installers, including older releases. Earlier observations stored only all-asset aggregates and cannot be split reliably by file type; they are preserved separately and are not joined to the DMG curve.
+The badge data and both charts share the same daily observation. DMG-only tracking begins on **2026-10-30**, with cumulative counts from currently published DMG installers, including older releases. The legacy archive contains earlier totals for all release assets.
 
 One observation is kept per date in Asia/Shanghai; another run on the same date refreshes that point. The graph shows the latest 90 observations. Gaps are not estimated. Totals can decrease if release assets are removed. Each new snapshot retains individual DMG asset IDs, names, release tags and counts for future reconciliation.
 
