@@ -11,7 +11,13 @@ use std::{
 
 pub struct Database {
     snapshot: Snapshot,
-    pub tables: Vec<String>,
+    pub relations: Vec<Relation>,
+}
+
+#[derive(Clone)]
+pub struct Relation {
+    pub name: String,
+    pub is_view: bool,
 }
 
 #[derive(Debug)]
@@ -45,6 +51,7 @@ pub struct Query {
     pub columns: Vec<String>,
     pub order: Vec<String>,
     pub search: String,
+    pub search_column: Option<String>,
     pub sort: Option<(usize, bool)>,
     pub page: usize,
     pub start_column: usize,
@@ -53,6 +60,16 @@ pub struct Query {
 pub struct Columns {
     pub names: Vec<String>,
     pub order: Vec<String>,
+    pub definition: String,
+    pub fields: Vec<Field>,
+}
+
+pub struct Field {
+    pub name: String,
+    pub declared_type: String,
+    pub not_null: bool,
+    pub default_value: Option<String>,
+    pub primary_key: usize,
 }
 pub use glim_core::table::SqlitePage as Page;
 fn preview_text(value: &[u8]) -> std::borrow::Cow<'_, str> {
@@ -94,19 +111,32 @@ pub fn open(path: &Path, cancel: &Cancellation) -> Result<Arc<Database>> {
     connection
         .execute_batch("PRAGMA query_only=ON;")
         .context(OpenStage::Recovery)?;
-    let tables = (|| -> rusqlite::Result<Vec<String>> {
+    let relations = (|| -> rusqlite::Result<Vec<Relation>> {
         connection
-            .prepare("SELECT name FROM sqlite_schema WHERE type IN ('table','view') ORDER BY name")?
-            .query_map([], |row| row.get(0))?
+            .prepare("SELECT name, type='view' FROM sqlite_schema WHERE type IN ('table','view') ORDER BY name")?
+            .query_map([], |row| Ok(Relation { name: row.get(0)?, is_view: row.get(1)? }))?
             .collect()
     })()
     .context(OpenStage::Schema)?;
-    Ok(Arc::new(Database { snapshot, tables }))
+    Ok(Arc::new(Database {
+        snapshot,
+        relations,
+    }))
 }
 fn quote(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
 }
 impl Database {
+    pub fn has_relation(&self, name: &str) -> bool {
+        self.relations.iter().any(|relation| relation.name == name)
+    }
+    pub fn first_relation(&self) -> String {
+        self.relations
+            .iter()
+            .find(|relation| !relation.is_view && !relation.name.starts_with("sqlite_"))
+            .or_else(|| self.relations.first())
+            .map_or_else(String::new, |relation| relation.name.clone())
+    }
     pub fn source_stamp(&self) -> Option<super::SourceStamp> {
         self.snapshot.source_stamp.clone()
     }
@@ -133,21 +163,27 @@ impl Database {
     }
     pub fn columns(&self, table: &str, cancel: &Cancellation) -> Result<Columns> {
         let connection = self.connection(cancel, limits::SQLITE_QUERY_SECONDS)?;
-        let entries = connection
-            .prepare("SELECT name, pk FROM pragma_table_xinfo(?) WHERE hidden != 1 ORDER BY cid")?
+        let fields = connection
+            .prepare("SELECT name, type, \"notnull\", dflt_value, pk FROM pragma_table_xinfo(?) WHERE hidden != 1 ORDER BY cid")?
             .query_map([table], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, usize>(1)?))
+                Ok(Field {
+                    name: row.get(0)?,
+                    declared_type: row.get(1)?,
+                    not_null: row.get(2)?,
+                    default_value: row.get(3)?,
+                    primary_key: row.get(4)?,
+                })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
-        let names = entries
+        let names = fields
             .iter()
-            .map(|(name, _)| name.clone())
+            .map(|field| field.name.clone())
             .collect::<Vec<_>>();
-        let mut keys = entries
-            .into_iter()
-            .filter(|(_, pk)| *pk > 0)
+        let mut keys = fields
+            .iter()
+            .filter(|field| field.primary_key > 0)
             .collect::<Vec<_>>();
-        keys.sort_by_key(|(_, pk)| *pk);
+        keys.sort_by_key(|field| field.primary_key);
         let (kind, definition): (String, String) = connection.query_row(
             "SELECT type, coalesce(sql,'') FROM sqlite_schema WHERE name=?",
             [table],
@@ -162,11 +198,16 @@ impl Database {
         {
             vec![rowid.to_string()]
         } else if !keys.is_empty() {
-            keys.into_iter().map(|(name, _)| name).collect()
+            keys.into_iter().map(|field| field.name.clone()).collect()
         } else {
             names.clone()
         };
-        Ok(Columns { names, order })
+        Ok(Columns {
+            names,
+            order,
+            definition,
+            fields,
+        })
     }
     fn predicate(query: &Query) -> (String, Vec<String>) {
         let mut conditions = Vec::new();
@@ -189,6 +230,12 @@ impl Database {
                 &query
                     .columns
                     .iter()
+                    .filter(|column| {
+                        query
+                            .search_column
+                            .as_ref()
+                            .is_none_or(|name| name == *column)
+                    })
                     .map(|column| {
                         format!(
                             "instr(lower(CAST({} AS TEXT)), lower(?1)) > 0",

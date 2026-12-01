@@ -350,7 +350,6 @@
       "@window"
     ],
     "sqlite": [
-      "table-search",
       "first",
       "previous",
       "page-input",

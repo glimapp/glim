@@ -41,6 +41,14 @@ fn sqlite_pages_wal_rows_and_columns_beyond_old_caps_without_source_writes() -> 
     query.search = "727".into();
     assert_eq!(db.count(&query, &cancel)?, 1);
     assert_eq!(db.value(&query, 0, 1, 0, &cancel)?.0, "value-727");
+    query.search = "value-727".into();
+    query.search_column = Some("id".into());
+    assert_eq!(db.count(&query, &cancel)?, 0);
+    assert!(db.page(&query, &cancel)?.rows.is_empty());
+    query.search_column = Some("value".into());
+    assert_eq!(db.count(&query, &cancel)?, 1);
+    assert_eq!(db.page(&query, &cancel)?.rows[0][0], "727");
+    assert_eq!(db.value(&query, 0, 1, 0, &cancel)?.0, "value-727");
     let columns = db.columns("wide", &cancel)?;
     assert_eq!(columns.names.len(), 300);
     let query = browser::Query {

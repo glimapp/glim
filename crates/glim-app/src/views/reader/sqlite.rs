@@ -89,6 +89,7 @@ impl SqliteReader {
     fn sync(&self, cx: &mut Context<Self>) {
         let status = Status {
             table: self.query.table.clone(),
+            search_column: self.query.search_column.clone(),
             page: self.query.page,
             total: self.total,
             more: self.more,
@@ -155,7 +156,7 @@ impl SqliteReader {
                     && self
                         .database
                         .as_ref()
-                        .is_some_and(|db| db.tables.contains(&table))
+                        .is_some_and(|db| db.has_relation(&table))
                 {
                     self.query.table = table;
                     self.select_table(cx);
@@ -181,10 +182,24 @@ impl SqliteReader {
                 self.query.page = 0;
                 self.reload(cx);
             }
+            Request::SearchColumn(column) => {
+                if column != self.query.search_column
+                    && column
+                        .as_ref()
+                        .is_none_or(|name| self.query.columns.contains(name))
+                {
+                    self.query.search_column = column;
+                    self.debounce = None;
+                    self.apply_search(cx);
+                    self.query.page = 0;
+                    self.reload(cx);
+                }
+            }
+            Request::Refresh => self.refresh(self.path.clone(), cx),
             Request::Columns(start) => {
                 if start != self.query.start_column && start < self.query.columns.len() {
                     self.query.start_column = start;
-                    self.load_page(cx);
+                    self.fetch_page(false, cx);
                 }
             }
             Request::Navigate(navigation) => {
@@ -275,9 +290,9 @@ impl SqliteReader {
                 view.task = None;
                 match result {
                     Ok(database) => {
-                        view.query.table = database.tables.first().cloned().unwrap_or_default();
+                        view.query.table = database.first_relation();
                         view.view
-                            .update(cx, |table, _| table.set_tables(database.tables.clone()));
+                            .update(cx, |table, _| table.set_tables(database.relations.clone()));
                         view.database = Some(database);
                         view.select_table(cx);
                     }
@@ -318,24 +333,32 @@ impl SqliteReader {
             cancel,
             move |cancel| {
                 let database = browser::open(&source, cancel)?;
-                if !database.tables.contains(&query.table) {
-                    query.table = database.tables.first().cloned().unwrap_or_default();
+                if !database.has_relation(&query.table) {
+                    query.table = database.first_relation();
                     query.page = 0;
+                    query.search_column = None;
                 }
                 if query.table.is_empty() {
                     query.columns.clear();
                     query.order.clear();
                     query.sort = None;
                     query.start_column = 0;
-                    return Ok((database, query, None, None));
+                    return Ok((database, query, None, None, None));
                 }
                 let columns = database.columns(&query.table, cancel)?;
                 if columns.names != query.columns {
                     query.sort = None;
                     query.start_column = 0;
                 }
-                query.columns = columns.names;
-                query.order = columns.order;
+                if query
+                    .search_column
+                    .as_ref()
+                    .is_some_and(|name| !columns.names.contains(name))
+                {
+                    query.search_column = None;
+                }
+                query.columns.clone_from(&columns.names);
+                query.order.clone_from(&columns.order);
                 let total = database.count(&query, cancel).ok();
                 if let Some(total) = total {
                     query.page = query
@@ -343,7 +366,7 @@ impl SqliteReader {
                         .min(total.saturating_sub(1) as usize / limits::SQLITE_PAGE_ROWS);
                 }
                 let page = database.page(&query, cancel)?;
-                Ok::<_, anyhow::Error>((database, query, Some(page), total))
+                Ok::<_, anyhow::Error>((database, query, Some(page), total, Some(columns)))
             },
         );
         self.refresh_task = Some(cx.spawn(async move |view, cx| {
@@ -356,10 +379,8 @@ impl SqliteReader {
                     return;
                 }
                 match result {
-                    Ok((database, query, page, total)) => {
-                        if view.query.table != query.table || view.query.columns != query.columns {
-                            view.clear_detail(cx);
-                        }
+                    Ok((database, query, page, total, columns)) => {
+                        view.clear_detail(cx);
                         // Old snapshot consumers stop before the replacement is published.
                         view.task = None;
                         view.count_task = None;
@@ -374,7 +395,8 @@ impl SqliteReader {
                             more: false,
                         });
                         view.view.update(cx, |table, cx| {
-                            table.set_tables(database.tables.clone());
+                            table.set_tables(database.relations.clone());
+                            table.set_schema(columns);
                             table.publish(
                                 page,
                                 query.page.saturating_mul(limits::SQLITE_PAGE_ROWS),
@@ -390,7 +412,7 @@ impl SqliteReader {
                             && !view.query.columns.is_empty()
                             && view.database.is_some()
                         {
-                            view.fetch_page(cx);
+                            view.fetch_page(false, cx);
                         }
                         view.error = Some(error.to_string());
                     }
@@ -442,7 +464,7 @@ impl SqliteReader {
         } else if self.query.columns.is_empty() {
             self.select_table(cx);
         } else {
-            self.fetch_page(cx);
+            self.fetch_page(false, cx);
             if self.total.is_none() && !self.count_error {
                 self.load_count(cx);
             }
@@ -462,6 +484,7 @@ impl SqliteReader {
         self.query.page = 0;
         self.query.start_column = 0;
         self.query.sort = None;
+        self.query.search_column = None;
         self.query.columns.clear();
         self.total = None;
         self.more = false;
@@ -469,6 +492,7 @@ impl SqliteReader {
         self.count_error = false;
         self.view.update(cx, |view, cx| {
             view.reset_position();
+            view.set_schema(None);
             view.set_columns(Vec::new(), cx);
             view.set_loading(true, cx);
         });
@@ -506,10 +530,12 @@ impl SqliteReader {
                 view.task = None;
                 match result {
                     Ok(columns) => {
-                        view.query.order = columns.order;
-                        view.query.columns = columns.names.clone();
-                        view.view
-                            .update(cx, |table, cx| table.set_columns(columns.names, cx));
+                        view.query.order.clone_from(&columns.order);
+                        view.query.columns.clone_from(&columns.names);
+                        view.view.update(cx, |table, cx| {
+                            table.set_columns(columns.names.clone(), cx);
+                            table.set_schema(Some(columns));
+                        });
                         view.reload(cx);
                     }
                     Err(error) => {
@@ -571,9 +597,9 @@ impl SqliteReader {
     fn load_page(&mut self, cx: &mut Context<Self>) {
         self.view.update(cx, |view, _| view.reset_position());
         self.clear_detail(cx);
-        self.fetch_page(cx);
+        self.fetch_page(true, cx);
     }
-    fn fetch_page(&mut self, cx: &mut Context<Self>) {
+    fn fetch_page(&mut self, reset_vertical: bool, cx: &mut Context<Self>) {
         if !self.active {
             return;
         }
@@ -607,7 +633,8 @@ impl SqliteReader {
         if self.query.columns.is_empty() {
             return;
         }
-        self.view.update(cx, |view, cx| view.begin_page(cx));
+        self.view
+            .update(cx, |view, cx| view.begin_page(reset_vertical, cx));
         let query = self.query.clone();
         let offset = query.page.saturating_mul(limits::SQLITE_PAGE_ROWS);
         let (cancel, guard) = Cancellation::task();
@@ -717,6 +744,17 @@ impl Render for SqliteReader {
 }
 
 impl crate::views::reader::contract::ReaderView for super::surface::SurfaceEntity<SqliteReader> {
+    fn can_find(&self, cx: &App) -> bool {
+        !self.read(cx).query.columns.is_empty()
+    }
+    fn find(&self, window: &mut Window, cx: &mut App) {
+        let view = self.read(cx).view.clone();
+        view.update(cx, |view, cx| view.show_filter(false, window, cx));
+    }
+    fn toggle_find(&self, window: &mut Window, cx: &mut App) {
+        let view = self.read(cx).view.clone();
+        view.update(cx, |view, cx| view.show_filter(true, window, cx));
+    }
     fn kind(&self) -> &'static str {
         "sqlite"
     }

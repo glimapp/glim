@@ -1,13 +1,15 @@
 //! Retained SQLite presentation consumes prepared cells and emits query requests.
 use crate::views::reader::contract::ReaderHost;
 use glim_core::{resources::TextRows, table::SqlitePage};
+use glim_services::sqlite::browser::{Columns, Relation};
 use gpui_kit::base::Selectable;
 use gpui_kit::{
     component::{
         ActiveTheme, Disableable, Sizable,
-        button::Button,
+        button::{Button, ButtonVariants},
         h_flex,
         input::{InputEvent, InputState},
+        menu::{DropdownMenu, PopupMenuItem},
         table::{
             Column, ColumnSort, DataTable, TableDelegate, TableEvent, TableSelection, TableState,
         },
@@ -35,6 +37,8 @@ pub(super) enum Navigation {
 #[derive(Clone, Debug)]
 pub(super) enum Request {
     SearchChanged(String),
+    SearchColumn(Option<String>),
+    Refresh,
     SelectTable(String),
     Sort(Option<(usize, bool)>),
     Columns(usize),
@@ -51,6 +55,7 @@ pub(super) enum Request {
 #[derive(Default)]
 pub(super) struct Status {
     pub table: String,
+    pub search_column: Option<String>,
     pub page: usize,
     pub total: Option<u64>,
     pub more: bool,
@@ -85,7 +90,7 @@ impl TableDelegate for Grid {
     fn column(&self, index: usize, _: &App) -> Column {
         if index == 0 {
             Column::new("row", "#")
-                .width(px(70.))
+                .width(px(64.))
                 .fixed_left()
                 .movable(false)
         } else {
@@ -106,6 +111,13 @@ impl TableDelegate for Grid {
     }
     fn loading(&self, _: &App) -> bool {
         self.busy && self.rows.is_empty()
+    }
+    fn render_empty(
+        &mut self,
+        _: &mut Window,
+        _: &mut Context<TableState<Self>>,
+    ) -> impl IntoElement {
+        div()
     }
     fn render_td(
         &mut self,
@@ -169,7 +181,10 @@ pub(super) struct SqliteView {
     host: ReaderHost,
     policy: Policy,
     pub(super) status: Status,
-    tables: Arc<[String]>,
+    tables: Arc<[Relation]>,
+    schema: Option<Arc<Columns>>,
+    show_schema: bool,
+    filter_open: bool,
     grid: Entity<TableState<Grid>>,
     search: Entity<InputState>,
     table_search: Entity<InputState>,
@@ -207,10 +222,9 @@ impl SqliteView {
             .row_header(false)
         });
         let tr = host.translate;
-        let search = cx
-            .new(|cx| InputState::new(window, cx).placeholder(tr("Search all rows and columns…")));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Filter rows…")));
         let table_search =
-            cx.new(|cx| InputState::new(window, cx).placeholder(tr("Filter tables…")));
+            cx.new(|cx| InputState::new(window, cx).placeholder(tr("Filter tables and views…")));
         let page_input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Go to page")));
         let subscriptions = vec![
             cx.subscribe(&table_search, |_, _, _: &InputEvent, cx| cx.notify()),
@@ -232,6 +246,9 @@ impl SqliteView {
             policy,
             status: Status::default(),
             tables: Arc::from([]),
+            schema: None,
+            show_schema: false,
+            filter_open: false,
             grid,
             search,
             table_search,
@@ -256,8 +273,21 @@ impl SqliteView {
             }
         }));
     }
-    pub fn set_tables(&mut self, tables: Vec<String>) {
+    pub fn set_tables(&mut self, tables: Vec<Relation>) {
         self.tables = tables.into();
+    }
+    pub fn set_schema(&mut self, schema: Option<Columns>) {
+        self.schema = schema.map(Arc::new);
+    }
+    pub fn show_filter(&mut self, toggle: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.filter_open = !(toggle && self.filter_open && !self.show_schema);
+        if self.filter_open {
+            self.show_schema = false;
+            self.search.read(cx).focus_handle(cx).focus(window, cx);
+        } else {
+            self.grid.read(cx).focus_handle(cx).focus(window, cx);
+        }
+        cx.notify();
     }
     pub fn set_status(&mut self, status: Status, cx: &mut Context<Self>) {
         self.status = status;
@@ -296,13 +326,30 @@ impl SqliteView {
             grid.rows = Default::default();
             grid.start = 0;
             state.refresh(cx);
+            state.clear_selection(cx);
+            state.horizontal_scroll_handle.set_offset(Point::default());
+            state
+                .vertical_scroll_handle
+                .0
+                .borrow()
+                .base_handle
+                .set_offset(Point::default());
         });
     }
-    pub fn begin_page(&mut self, cx: &mut Context<Self>) {
+    pub fn begin_page(&mut self, reset_vertical: bool, cx: &mut Context<Self>) {
         self.grid.update(cx, |state, cx| {
             let grid = state.delegate_mut();
-            grid.rows = Default::default();
             grid.busy = true;
+            if reset_vertical {
+                grid.rows = Default::default();
+                state.clear_selection(cx);
+                state
+                    .vertical_scroll_handle
+                    .0
+                    .borrow()
+                    .base_handle
+                    .set_offset(Point::default());
+            }
             cx.notify();
         });
     }
@@ -358,6 +405,232 @@ impl SqliteView {
             cx.notify();
         });
     }
+    fn filter_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let tr = self.host.translate;
+        let current = self.status.search_column.clone();
+        let label = current.clone().unwrap_or_else(|| tr("All columns"));
+        let owner = cx.entity().downgrade();
+        let schema = self.schema.clone();
+        h_flex()
+            .px_2()
+            .py_1()
+            .gap_2()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(crate::views::form_input(&self.search, window, cx).small()),
+            )
+            .child(
+                Button::new("sqlite-filter-column")
+                    .small()
+                    .max_w(px(160.))
+                    .overflow_hidden()
+                    .label(label)
+                    .icon(gpui_kit::assets::IconName::ChevronDown)
+                    .dropdown_menu(move |menu, _, _| {
+                        let scopes = std::iter::once(None).chain(
+                            schema
+                                .iter()
+                                .flat_map(|schema| schema.names.iter().cloned().map(Some)),
+                        );
+                        scopes.fold(menu.scrollable(true), |menu, column| {
+                            let owner = owner.clone();
+                            let label = column.clone().unwrap_or_else(|| tr("All columns"));
+                            menu.item(
+                                PopupMenuItem::new(label)
+                                    .checked(column == current)
+                                    .on_click(move |_, window, cx| {
+                                        let _ = owner.update(cx, |view, cx| {
+                                            cx.emit(Request::SearchColumn(column.clone()));
+                                            view.search.read(cx).focus_handle(cx).focus(window, cx);
+                                        });
+                                    }),
+                            )
+                        })
+                    }),
+            )
+            .child(
+                crate::views::icon_button(
+                    "sqlite-clear-filter",
+                    gpui_kit::assets::IconName::X,
+                    tr("Clear filter"),
+                )
+                .disabled(self.search.read(cx).value().is_empty())
+                .on_click(cx.listener(|view, _, window, cx| {
+                    view.search
+                        .update(cx, |input, cx| input.set_value("", window, cx));
+                    cx.emit(Request::SearchChanged(String::new()));
+                })),
+            )
+    }
+
+    fn structure(&self, cx: &mut Context<Self>) -> AnyElement {
+        let Some(schema) = self.schema.as_ref() else {
+            return div().into_any_element();
+        };
+        let tr = self.host.translate;
+        let definition = schema.clone();
+        v_flex()
+            .id("sqlite-structure")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll()
+            .child(
+                h_flex()
+                    .px_3()
+                    .py_1()
+                    .gap_2()
+                    .border_b_1()
+                    .border_color(cx.theme().border)
+                    .child(div().flex_1().text_sm().child(tr("Columns")))
+                    .child(
+                        Button::new("sqlite-show-definition")
+                            .small()
+                            .ghost()
+                            .label(tr("View SQL"))
+                            .on_click(cx.listener(move |_, _, window, cx| {
+                                super::super::source::show_text_dialog(
+                                    tr("SQL definition"),
+                                    definition.definition.clone(),
+                                    window,
+                                    cx,
+                                );
+                            })),
+                    )
+                    .child(
+                        crate::views::icon_button(
+                            "sqlite-copy-definition",
+                            gpui_kit::assets::IconName::Copy,
+                            tr("Copy SQL"),
+                        )
+                        .on_click(cx.listener(|view, _, _, cx| {
+                            if let Some(schema) = &view.schema {
+                                cx.emit(Request::Copy(schema.definition.clone()));
+                            }
+                        })),
+                    ),
+            )
+            .children(schema.fields.iter().map(|field| {
+                let name = field.name.clone();
+                let default_value = field.default_value.clone();
+                let primary_key = field.primary_key;
+                let not_null = field.not_null;
+                h_flex()
+                    .px_3()
+                    .py_1()
+                    .gap_3()
+                    .min_h(px(28.))
+                    .flex_shrink_0()
+                    .border_b_1()
+                    .border_color(cx.theme().border.opacity(0.55))
+                    .text_sm()
+                    .child(div().flex_1().min_w_0().truncate().child(name))
+                    .child(
+                        div()
+                            .w(relative(0.22))
+                            .truncate()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(field.declared_type.clone()),
+                    )
+                    .child(
+                        h_flex()
+                            .w(relative(0.42))
+                            .min_w_0()
+                            .gap_2()
+                            .when(primary_key > 0, |row| {
+                                row.child(div().flex_shrink_0().child(format!("PK {primary_key}")))
+                            })
+                            .when(not_null, |row| {
+                                row.child(div().flex_shrink_0().child("NOT NULL"))
+                            })
+                            .when_some(default_value, |row, default_value| {
+                                row.child(
+                                    div()
+                                        .truncate()
+                                        .text_color(cx.theme().muted_foreground)
+                                        .child(format!("DEFAULT {default_value}")),
+                                )
+                            }),
+                    )
+            }))
+            .into_any_element()
+    }
+    fn sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let tr = self.host.translate;
+        let filter = self.table_search.read(cx).value().to_lowercase();
+        let muted = cx.theme().muted_foreground;
+        let mut list = div()
+            .id("sqlite-relations")
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scroll();
+        let mut matches = false;
+        for is_view in [false, true] {
+            let mut relations = self
+                .tables
+                .iter()
+                .filter(|relation| {
+                    relation.is_view == is_view
+                        && (filter.is_empty() || relation.name.to_lowercase().contains(&filter))
+                })
+                .peekable();
+            if relations.peek().is_none() {
+                continue;
+            }
+            matches = true;
+            list = list.child(
+                div()
+                    .px_3()
+                    .pt_2()
+                    .pb_1()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(tr(if is_view { "Views" } else { "Tables" })),
+            );
+            list = list.children(relations.map(|relation| {
+                let name: SharedString = relation.name.clone().into();
+                Button::new((ElementId::from("sqlite-relation"), name.clone()))
+                    .small()
+                    .ghost()
+                    .w_full()
+                    .justify_start()
+                    .px_3()
+                    .rounded(px(0.))
+                    .selected(relation.name == self.status.table)
+                    .label(name.clone())
+                    .tooltip(name.clone())
+                    .accessibility_label(name.clone())
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(Request::SelectTable(name.to_string()));
+                    }))
+            }));
+        }
+        if !matches && !filter.is_empty() && !self.status.busy {
+            list = list.child(
+                div()
+                    .px_3()
+                    .py_2()
+                    .text_sm()
+                    .text_color(muted)
+                    .child(tr("No matching tables or views")),
+            );
+        }
+        v_flex()
+            .w(px(210.))
+            .max_w(relative(0.38))
+            .h_full()
+            .border_r_1()
+            .border_color(cx.theme().border)
+            .child(
+                div()
+                    .p_2()
+                    .child(crate::views::form_input(&self.table_search, window, cx).small()),
+            )
+            .child(list)
+    }
     fn last_page(&self) -> Option<usize> {
         self.status
             .total
@@ -367,8 +640,10 @@ impl SqliteView {
 impl Render for SqliteView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tr = self.host.translate;
-        let table_filter = self.table_search.read(cx).value().to_lowercase();
-        let tables = self.tables.clone();
+        let empty_database = self.tables.is_empty();
+        let has_filter = !self.search.read(cx).value().is_empty();
+        let scheme_ready = self.schema.is_some();
+        let show_structure = self.show_schema && scheme_ready;
         let busy = self.status.busy;
         let last = self.last_page();
         let rows = self.grid.read(cx).delegate().rows.len();
@@ -377,6 +652,23 @@ impl Render for SqliteView {
             .min_w_0()
             .min_h_0()
             .h_full()
+            .pb(px(48.))
+            .when(!self.status.table.is_empty(), |main| main.child(
+                h_flex().h(px(34.)).flex_shrink_0().px_2().gap_1()
+                    .border_b_1().border_color(cx.theme().border)
+                    .child(div().flex_1().min_w_0().truncate().text_sm().child(self.status.table.clone()))
+                    .child(Button::new("sqlite-data").small().ghost().label(tr("Data")).selected(!show_structure)
+                        .on_click(cx.listener(|view, _, _, cx| { view.show_schema = false; cx.notify(); })))
+                    .child(Button::new("sqlite-structure-tab").small().ghost().label(tr("Structure"))
+                        .selected(show_structure).disabled(!scheme_ready)
+                        .on_click(cx.listener(|view, _, _, cx| { view.show_schema = true; cx.notify(); })))
+                    .child(crate::views::icon_button("sqlite-filter", gpui_kit::assets::IconName::Search, tr("Filter rows…"))
+                        .selected(has_filter || self.filter_open && !show_structure).disabled(!scheme_ready)
+                        .on_click(cx.listener(|view, _, window, cx| view.show_filter(true, window, cx))))
+                    .child(crate::views::icon_button("sqlite-refresh", gpui_kit::assets::IconName::RefreshCw, tr("Refresh"))
+                        .disabled(busy).on_click(cx.listener(|_, _, _, cx| cx.emit(Request::Refresh)))),
+            ))
+            .when(self.filter_open && !show_structure, |main| main.child(self.filter_bar(window, cx)))
             .when(self.status.error.is_some() || self.status.count_error, |el| {
                 let details = self.status.error.clone().unwrap_or_else(||
                     tr("Row count timed out. Retry with more time; available pages can still be browsed."));
@@ -402,14 +694,18 @@ impl Render for SqliteView {
                             div().text_sm().text_color(cx.theme().muted_foreground).child(details))),
                 )
             })
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .child(DataTable::new(&self.grid).stripe(true).small()),
-            )
-            .child(super::super::controls::floating("sqlite-controls",
-                super::super::controls::ActionBindings::new().action("table-search",div().w(px(180.)).child(crate::views::form_input(&self.search, window, cx).small()))
+            .when(show_structure, |main| main.child(self.structure(cx)))
+            .when(!show_structure, |main| main.child(
+                div().flex_1().min_h_0().relative()
+                    .child(DataTable::new(&self.grid).bordered(false).stripe(true).small())
+                    .when(!busy && self.status.error.is_none() && rows == 0, |grid| grid.child(
+                        div().absolute().inset_0().flex().items_center().justify_center()
+                            .text_sm().text_color(cx.theme().muted_foreground)
+                            .child(tr(if empty_database { "No tables or views" } else if has_filter { "No matching rows" } else { "No rows" })),
+                    )),
+            ))
+            .when(!show_structure && scheme_ready, |main| main.child(super::super::controls::floating("sqlite-controls",
+                super::super::controls::ActionBindings::new()
                     .action("first",
                         crate::views::icon_button("first", gpui_kit::assets::IconName::ChevronsLeft, tr("First page"))
                             .disabled(busy || self.status.page == 0)
@@ -459,19 +755,37 @@ impl Render for SqliteView {
                             self.status.page.saturating_mul(self.policy.page_rows) + rows
                         ))),
                 cx,
-            ));
-        if let Some(detail) = self.detail.as_mut() {
+            )));
+        if !show_structure && let Some(detail) = self.detail.as_ref() {
             let (row, column, offset, more) =
                 (detail.row, detail.column, detail.offset, detail.more);
             let editor = detail.content.clone().into_any_element();
             main = main.child(
                 v_flex()
-                    .h(px(260.))
+                    .h(relative(0.36))
+                    .min_h(px(96.))
+                    .max_h(px(260.))
+                    .flex_shrink_0()
                     .border_t_1()
                     .border_color(cx.theme().border)
                     .child(
                         h_flex()
-                            .gap_2()
+                            .gap_1()
+                            .px_2()
+                            .child(div().flex_1().min_w_0().truncate().text_sm().child(format!(
+                                    "{} · {} {}",
+                                    self.grid
+                                        .read(cx)
+                                        .delegate()
+                                        .columns
+                                        .get(column)
+                                        .cloned()
+                                        .unwrap_or_default(),
+                                    tr("Row"),
+                                    self.status.page.saturating_mul(self.policy.page_rows)
+                                        + row
+                                        + 1,
+                                )))
                             .child(
                                 crate::views::icon_button(
                                     "value-prev",
@@ -506,7 +820,6 @@ impl Render for SqliteView {
                                     },
                                 )),
                             )
-                            .child(div().flex_1())
                             .child(
                                 crate::views::icon_button(
                                     "value-close",
@@ -554,47 +867,7 @@ impl Render for SqliteView {
             )
             .size_full()
             .min_h_0()
-            .child(
-                v_flex()
-                    .w(px(210.))
-                    .h_full()
-                    .border_r_1()
-                    .border_color(cx.theme().border)
-                    .child(
-                        div().p_2().child(
-                            crate::views::form_input(&self.table_search, window, cx).small(),
-                        ),
-                    )
-                    .child(
-                        div()
-                            .id("sqlite-tables")
-                            .flex_1()
-                            .min_h_0()
-                            .overflow_y_scroll()
-                            .children(
-                                tables
-                                    .iter()
-                                    .filter(|name| name.to_lowercase().contains(&table_filter))
-                                    .cloned()
-                                    .enumerate()
-                                    .map(|(index, name)| {
-                                        let selected = name == self.status.table;
-                                        div()
-                                            .id(("sqlite-table", index))
-                                            .px_3()
-                                            .py_1()
-                                            .cursor_pointer()
-                                            .when(selected, |el| el.bg(cx.theme().secondary))
-                                            .child(name.clone())
-                                            .on_click(cx.listener(move |v, _, _, cx| {
-                                                if v.status.table != name {
-                                                    cx.emit(Request::SelectTable(name.clone()));
-                                                }
-                                            }))
-                                    }),
-                            ),
-                    ),
-            )
+            .child(self.sidebar(window, cx))
             .child(main)
     }
 }
@@ -691,7 +964,7 @@ mod tests {
                 view.suspend(false, cx);
                 assert_eq!(pool.snapshot().working_bytes, 0);
                 assert_eq!((&*view.status.table, view.status.page), ("中文 table", 2));
-                view.begin_page(cx);
+                view.begin_page(false, cx);
                 view.set_loading(false, cx);
                 assert_eq!(view.resume_scroll, Some((vertical, horizontal)));
                 view.publish(page(&pool), 200, None, cx);

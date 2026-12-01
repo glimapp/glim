@@ -980,5 +980,20 @@
   "Git is unavailable in this build": "Git is unavailable in this build",
   "Git is disabled": "Git is disabled",
   "Enable Git": "Enable Git",
-  "Show Git tools and enable repository operations.": "Show Git tools and enable repository operations."
+  "Show Git tools and enable repository operations.": "Show Git tools and enable repository operations.",
+  "Data": "Data",
+  "Filter rows…": "Filter rows…",
+  "Filter tables and views…": "Filter tables and views…",
+  "All columns": "All columns",
+  "Clear filter": "Clear filter",
+  "Columns": "Columns",
+  "View SQL": "View SQL",
+  "Copy SQL": "Copy SQL",
+  "SQL definition": "SQL definition",
+  "No tables or views": "No tables or views",
+  "No matching rows": "No matching rows",
+  "No rows": "No rows",
+  "No matching tables or views": "No matching tables or views",
+  "Views": "Views",
+  "Tables": "Tables"
 }

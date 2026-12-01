@@ -58,16 +58,21 @@ pub fn run() -> Result<()> {
         }
         (Some("tables"), [input]) => {
             let db = sqlite::browser::open(Path::new(input), &Cancellation::default())?;
-            println!("{}", serde_json::to_string(&db.tables)?);
+            println!(
+                "{}",
+                serde_json::to_string(
+                    &db.relations
+                        .iter()
+                        .map(|relation| &relation.name)
+                        .collect::<Vec<_>>()
+                )?
+            );
         }
         (Some("columns"), [input, table]) => {
             let cancel = Cancellation::default();
             let db = sqlite::browser::open(Path::new(input), &cancel)?;
             let table = table.to_str().context("Table name must be UTF-8")?;
-            ensure!(
-                db.tables.iter().any(|name| name == table),
-                "Unknown table: {table}"
-            );
+            ensure!(db.has_relation(table), "Unknown table: {table}");
             println!(
                 "{}",
                 serde_json::to_string(&db.columns(table, &cancel)?.names)?

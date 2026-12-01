@@ -980,5 +980,20 @@
   "Git is unavailable in this build": "此版本不提供 Git 功能",
   "Git is disabled": "Git 已关闭",
   "Enable Git": "启用 Git",
-  "Show Git tools and enable repository operations.": "显示 Git 工具并允许操作仓库。"
+  "Show Git tools and enable repository operations.": "显示 Git 工具并允许操作仓库。",
+  "Data": "数据",
+  "Filter rows…": "筛选行…",
+  "Filter tables and views…": "筛选表和视图…",
+  "All columns": "所有列",
+  "Clear filter": "清除筛选",
+  "Columns": "列",
+  "View SQL": "查看 SQL",
+  "Copy SQL": "复制 SQL",
+  "SQL definition": "SQL 定义",
+  "No tables or views": "没有表或视图",
+  "No matching rows": "没有匹配的行",
+  "No rows": "没有数据行",
+  "No matching tables or views": "没有匹配的表或视图",
+  "Views": "视图",
+  "Tables": "表"
 }
