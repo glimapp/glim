@@ -79,7 +79,9 @@ pub(crate) fn choices(cx: &App) -> impl Iterator<Item = &'static FontChoice> + '
 }
 
 pub(super) fn family(cx: &App) -> SharedString {
-    let fonts = cx.global::<ReaderFonts>();
+    let Some(fonts) = cx.try_global::<ReaderFonts>() else {
+        return Theme::global(cx).mono_font_family.clone();
+    };
     if fonts.selected.id == SYSTEM.id {
         fonts.system_family.clone()
     } else {
