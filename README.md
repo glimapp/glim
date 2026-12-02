@@ -6,9 +6,9 @@ Glim is a free, open-source file viewer for Apple Silicon and Intel Macs. Open a
 
 [Download Glim](https://github.com/glimapp/glim/releases/latest) · [Website](https://glimapp.github.io/?utm_source=github&utm_medium=referral&utm_campaign=readme) · [Documentation](docs/README.md) · [简体中文](README.zh-CN.md)
 
-[![Play the 38-second Glim launch film with English captions](assets/branding/launch-film.jpg)](https://glimapp.github.io/?utm_source=github&utm_medium=referral&utm_campaign=launch_film#film)
+https://github.com/user-attachments/assets/0f871d5a-d53f-4d99-a2d3-461a1960ae51
 
-[Watch Glim in 38 seconds](https://glimapp.github.io/?utm_source=github&utm_medium=referral&utm_campaign=launch_film#film)
+[Watch in 1080p on the Glim website](https://glimapp.github.io/?utm_source=github&utm_medium=referral&utm_campaign=launch_film#film)
 
 ## 8 categories of file formats
 

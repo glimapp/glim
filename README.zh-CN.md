@@ -6,9 +6,9 @@ Glim 是免费开源的 Mac 文件查看器，支持 Apple Silicon 和 Intel Mac
 
 [下载 Glim](https://github.com/glimapp/glim/releases/latest) · [官网](https://glimapp.github.io/zh/?utm_source=github&utm_medium=referral&utm_campaign=readme) · [文档](docs/README.zh-CN.md) · [English](README.md)
 
-[![播放 Glim 宣传片，38 秒，英文字幕](assets/branding/launch-film.jpg)](https://glimapp.github.io/zh/?utm_source=github&utm_medium=referral&utm_campaign=launch_film#film)
+https://github.com/user-attachments/assets/0f871d5a-d53f-4d99-a2d3-461a1960ae51
 
-[用 38 秒看看 Glim](https://glimapp.github.io/zh/?utm_source=github&utm_medium=referral&utm_campaign=launch_film#film)
+[在官网观看 1080p 原片](https://glimapp.github.io/zh/?utm_source=github&utm_medium=referral&utm_campaign=launch_film#film)
 
 ## 支持 8 大类文件格式
 
