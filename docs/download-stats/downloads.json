@@ -15987,8 +15987,8 @@
     },
     {
       "date": "2026-12-02",
-      "observed_at": "2026-12-02T14:16:44+08:00",
-      "total": 584,
+      "observed_at": "2026-12-02T21:54:36+08:00",
+      "total": 594,
       "release_count": 49,
       "asset_count": 90,
       "assets": [
@@ -16524,7 +16524,7 @@
           "id": 820548698,
           "name": "Glim-0.3.2-macos-arm64.dmg",
           "release_tag": "v0.3.2",
-          "download_count": 12
+          "download_count": 22
         },
         {
           "id": 820548708,
