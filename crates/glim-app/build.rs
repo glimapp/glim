@@ -112,10 +112,11 @@ fn build_native_preview() {
         _ => panic!("Unsupported macOS architecture"),
     };
     let output = PathBuf::from(env::var_os("OUT_DIR").unwrap());
-    println!("cargo:rerun-if-changed=../../scripts/embed-openapi.py");
+    println!("cargo:rerun-if-changed=../../native/OpenAPIViewer.html");
+    println!("cargo:rerun-if-changed=../../scripts/macos/embed-openapi.py");
     assert!(
         Command::new("python3")
-            .arg("../../scripts/embed-openapi.py")
+            .arg("../../scripts/macos/embed-openapi.py")
             .arg(&output)
             .status()
             .expect("Embed API reference")

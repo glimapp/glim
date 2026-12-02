@@ -48,6 +48,8 @@ scripts/package-dmg.sh x86_64
 
 未配置的 bundle 命令生成手动下载构建，不是启用更新器的发行包。默认输出 `dist/Glim.app`；分架构包输出 `dist/release-<arch>/Glim.app`、`Glim-<version>-macos-<arch>.dmg` 和 `.sha256`。`GLIM_BUNDLE_DIR` 覆盖路径，兼容旧 `GLIMPSE_BUNDLE_DIR`。
 
+`dist/` 由打包脚本和 CI 创建，只存放构建与发布产物。已安装的 `/Applications/Glim.app` 独立运行。GitHub Actions 可上传选定的 DMG 和校验文件，正式发布文件由 GitHub Releases 分发。
+
 `target/` 与 `dist/` 是忽略的产物。正常构建使用已提交的图标及离线图表资源，不需要 Node.js。修改图表引擎源码／依赖时，在 `scripts/markdown/` 执行 `npm ci --ignore-scripts` 和 `npm run bundle`，同时提交生成资源及许可证。
 
 macOS 先签嵌套可执行文件／bundle／framework，再签外层 app。`GLIM_CODESIGN_IDENTITY` 选择身份，默认 `-` 是 ad-hoc 签名，不是 Developer ID 签名或公证。最低系统版本从支持的 Mach-O 部署指令推导，原生 Swift 桥接至少要求 macOS 11。应核对实际包架构，不能一概按 ARM64 验收。

@@ -15,7 +15,7 @@ Installation identity is a random 128-bit token, stored in the settings table of
 Label the metric **Active installations with usage statistics enabled**. Count distinct installation IDs with positive `foreground_segment.duration_ms`, including home, settings and untitled documents. Startup, background traffic, diagnostic reports and downloads alone do not establish foreground use. Foreground occupancy can include idle time. Missing reports are unknown, not churn; statistics opt-out emits no replacement heartbeat.
 
 ```sh
-python3 scripts/telemetry-activity-report.py events.jsonl --app-id <production-app-id> --output-dir activity-report
+python3 scripts/telemetry/telemetry-activity-report.py events.jsonl --app-id <production-app-id> --output-dir activity-report
 ```
 
 The report supports the same export formats and private installation-exclusion filters as the format report. It writes `active-installations.csv`, `observed-return.csv` and `summary.json`. The summary contains distinct active installations for one, seven and thirty calendar dates ending on `--as-of YYYY-MM-DD` in UTC+8, defaulting to the last exported date. These are window-wide distinct counts, not sums of daily counts. Export the full desired interval; the summary records observed export dates without claiming complete coverage. Missing IDs are reported separately, never invented. Historical foreground events before schema 4 used the combined switch; schema 4 requires `usage_statistics=true`.
@@ -39,7 +39,7 @@ For a fixed time window and version, rank formats by distinct installations atte
 Export Aptabase events as JSON array, JSONL or CSV (columns `eventName`/`event_name`, `sessionId`/`session_id`, and `props`/`properties`, with nested JSON properties). Run:
 
 ```sh
-python3 scripts/telemetry-format-report.py events.json --output formats.csv
+python3 scripts/telemetry/telemetry-format-report.py events.json --output formats.csv
 ```
 
 Both report scripts accept ClickHouse JSONEachRow/CSV exports with string_props/numeric_props and snake_case system columns, including .jsonl.gz. JSONL is read line by line. Use --app-id to select the production application and --exclude-installations-file with a private UTF-8 list (one installation ID per line, # comments allowed); --exclude-installation-id may also be repeated. Keep personal installation lists outside the repository. Events without identity remain unidentified, even after exclusions.
@@ -136,7 +136,7 @@ Shortcuts add a readable `shortcut`, such as `Cmd+G` or `Cmd+Shift+M`. Allowlist
 ### Detail exports
 
 ```sh
-python3 scripts/telemetry-detail-report.py events.json --output-dir report
+python3 scripts/telemetry/telemetry-detail-report.py events.json --output-dir report
 ```
 
 By default, `timeline.csv` and `actions.csv` exclude legacy `reader_job`, `resource_sample` and `system_profile` events. Pass `--include-performance` to include them when investigating old exports. Historical samples still populate `resources.csv` and `resource-peaks.csv`; current builds produce no new samples.

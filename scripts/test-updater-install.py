@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='glim-update-install-') as directory:
         }
         with (bundle / 'Contents/Info.plist').open('wb') as file:
             plistlib.dump(info, file)
-        run('python3', root / 'scripts/sign-macos.py', bundle)
+        run('python3', root / 'scripts/macos/sign-macos.py', bundle)
         return bundle
 
     old = bundle_at(stage / 'installed', 100)
@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory(prefix='glim-update-install-') as directory:
     info.update(CFBundleVersion='102', CFBundleShortVersionString='1.0.102')
     with info_path.open('wb') as file:
         plistlib.dump(info, file)
-    run('python3', root / 'scripts/sign-macos.py', new)
+    run('python3', root / 'scripts/macos/sign-macos.py', new)
     run('ditto', '-c', '-k', '--keepParent', new, history / 'GlimUpdateTest-102.zip')
     run(sdk / 'bin/generate_appcast', '--ed-key-file', stage / 'private-key', '--download-url-prefix', base + '/', '--maximum-deltas', '0', '--maximum-versions', '3', history)
     run(sdk / 'bin/sign_update', '--verify', '--ed-key-file', stage / 'private-key', history / 'appcast.xml')
@@ -148,7 +148,7 @@ with tempfile.TemporaryDirectory(prefix='glim-update-install-') as directory:
         info['GlimUpdaterTestAutomatic'] = True
         with (old / 'Contents/Info.plist').open('wb') as file:
             plistlib.dump(info, file)
-        run('python3', root / 'scripts/sign-macos.py', old)
+        run('python3', root / 'scripts/macos/sign-macos.py', old)
         attempt(True, automatic=True)
         print('Signed updater: history retained, tampered package rejected, manual restart and automatic install-on-quit both passed.')
     finally:

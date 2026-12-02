@@ -428,12 +428,13 @@ mod tests {
         let path = fixture(
             dir.path(),
             "content.json",
-            include_bytes!("../../../assets/reader-contracts/xmind-content.json"),
+            include_bytes!("../../../tests/fixtures/reader-contracts/xmind-content.json"),
         );
         let mut actual = read(&path).unwrap();
-        let expected: MindMap =
-            serde_json::from_str(include_str!("../../../assets/reader-contracts/graph.json"))
-                .unwrap();
+        let expected: MindMap = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/reader-contracts/graph.json"
+        ))
+        .unwrap();
         actual.path = expected.path.clone();
         actual.fingerprint = expected.fingerprint.clone();
         assert_eq!(actual, expected);

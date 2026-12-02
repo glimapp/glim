@@ -97,7 +97,7 @@ Real Intel/admin-directory acceptance coverage, Apple notarization, key migratio
 - `glim-app/src/app/updates.rs`: global state, tasks, locks and install/quit approval.
 - `app/updater_bridge.rs` / `native/Updater.swift`: main-thread FFI and Sparkle custom driver/delegate.
 - `views/updates.rs` / `workspace/session.rs`: shared UI and restored readers.
-- `scripts/create-update-feeds.py` / `.github/workflows/release.yml`: verified signed release drafts with compatible history and upload roundtrip checks.
+- `scripts/macos/create-update-feeds.py` / `.github/workflows/release.yml`: verified signed release drafts with compatible history and upload roundtrip checks.
 
 See [architecture](architecture.md), [release checks](releasing.md#isolated-updater-validation) and [roadmap](TODO.md).
 

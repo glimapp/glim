@@ -12,7 +12,7 @@ preview_test_dir=$(mktemp -d)
 trap 'rm -rf "$preview_test_dir"' EXIT
 python3 scripts/generate-reader-limits.py --out-dir "$preview_test_dir"
 python3 scripts/generate-reader-actions.py --out-dir "$preview_test_dir"
-python3 scripts/embed-openapi.py "$preview_test_dir"
+python3 scripts/macos/embed-openapi.py "$preview_test_dir"
 swift_flags=(-swift-version 5)
 if [[ -f "$(xcrun --show-sdk-path)/System/Library/Frameworks/AppKit.framework/Headers/NSGlassEffectView.h" ]]; then
     swift_flags+=(-DGLIM_NATIVE_GLASS)

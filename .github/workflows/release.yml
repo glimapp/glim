@@ -37,7 +37,7 @@ jobs:
         with:
           ref: ${{ inputs.tag }}
       - name: Validate stable or hotfix tag
-        run: python3 scripts/release_version.py "$RELEASE_TAG"
+        run: python3 scripts/macos/release_version.py "$RELEASE_TAG"
       - name: Download successful builds for this exact commit
         run: |
           commit=$(git rev-parse HEAD)
@@ -88,7 +88,7 @@ jobs:
           PY
           args=()
           if [[ "$BOOTSTRAP" == true ]]; then args+=(--bootstrap); fi
-          python3 scripts/create-update-feeds.py --archives dist/release --tag "$RELEASE_TAG" --notes dist/release-notes.md "${args[@]}"
+          python3 scripts/macos/create-update-feeds.py --archives dist/release --tag "$RELEASE_TAG" --notes dist/release-notes.md "${args[@]}"
       - name: Upload a draft; never modify a published release
         run: |
           if gh release view "$RELEASE_TAG" --json isDraft > dist/existing-release.json 2>/dev/null; then

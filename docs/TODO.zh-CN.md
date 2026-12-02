@@ -13,7 +13,7 @@
 | 编辑与会话所有权 | 编辑会话与保存基线独立于展示，源码／预览共享编辑状态；工作区保存活动选择，书籍保存章节／位置，草稿已有后台检查点。[编辑会话](../crates/glim-app/src/app/edit_session.rs)、[文档会话](../crates/glim-app/src/app/document_session.rs)、[草稿](../crates/glim-services/src/drafts.rs)。 |
 | 共享资源与任务准入 | 文本／十六进制页、表格单元格、结构树、结构化交互图最终输出、缩略图几何、PNG／GIF 主要像素缓冲已有分配前准入；多类阅读器支持隐藏释放。[资源池](../crates/glim-core/src/resources.rs)、[图投影](../crates/glim-services/src/graph/projection.rs)、[像素解码](../crates/glim-services/src/media/raster.rs)、[覆盖边界](reader-resources.zh-CN.md)。 |
 | 部分增量处理 | 源码缩略图共享 Rope 和未变化几何块，只重算变化行；Markdown 对安全的普通文字编辑局部重解析，并保留完整解析回退。[缩略图](../crates/glim-app/src/views/minimap/geometry.rs)、[Markdown](../vendor/gpui-base/src/text/format/markdown/edit.rs)。 |
-| 图表缓存 | 展示层与服务层已有进程内复用，成功结果已有磁盘后备；包含源／引擎／环境失效、损坏校验、容量淘汰、原子写入和取消。文件名不保存源码，PNG 仍含文档内容；清理方式见资源文档。[展示缓存](../crates/glim-app/src/views/reader/diagrams.rs)、[磁盘缓存](../crates/glim-services/src/markdown_preview/disk_cache.rs)、[清理与限制](reader-resources.zh-CN.md#图表缓存与命中率)。 |
+| 图表缓存 | 展示层与服务层已有进程内复用，成功结果已有磁盘后备；包含源／引擎／环境失效、损坏校验、原子写入和取消。内存结果可在压力下回收，磁盘结果需要手动清理。文件名不保存源码，PNG 仍含文档内容；清理方式见资源文档。[展示缓存](../crates/glim-app/src/views/reader/diagrams.rs)、[磁盘缓存](../crates/glim-services/src/markdown_preview/disk_cache.rs)、[清理与限制](reader-resources.zh-CN.md#图表缓存与命中率)。 |
 
 ## 架构与性能待办
 
@@ -42,13 +42,15 @@
 
 ### 增量处理与性能证据
 
+Markdown 预览与导出各有链接、任务与源码位置契约。调整解析链之前，先用同一组样例验证两条路径的行为，再测量共享规则能减少的成本。分页编辑与写回的进一步解耦需先确认草稿恢复、磁盘峰值和外部写冲突。
+
 - [ ] **P1：剩余全量扫描、克隆与布局。** 缩略图增量路径已实现。Markdown 局部重解析仍克隆块集合、复制源文本并修正后续源码范围。结构性编辑使用完整解析。压缩包目录聚合在投影任务调度器中扫描对应子树。大型平铺目录的可读行交付耗时和聚合暂存仍需测量。单个大排版块的成本仍需测量。
   - 完成条件：先测量再减少这些路径的重复工作，必要时引入索引或后台准备；扩展增量范围时与完整解析对照，保留引用、列表、围栏、扩展节点及源码映射语义。报告规模、修改位置和延迟分位数。
   - 入口：[Markdown 增量实现](../vendor/gpui-base/src/text/format/markdown/edit.rs)、[排版](../vendor/gpui-base/src/text/text_view.rs)、[压缩包列表](../crates/glim-services/src/archive.rs)、[Markdown 基准](../crates/glim-app/benches/markdown_edit.rs)、[缩略图基准](../crates/glim-app/benches/minimap_edit.rs)。
 - [ ] **P2：端到端阅读器测量。** 已有解析、像素、结构树等局部基准，以及源码阅读器真实窗口输入／滚动脚本；尚不能据此覆盖工作区保存协调、分页、异步文档／数据预览、书籍、图表和原生阅读器的完整路径。
   - 完成条件：分别记录首个可读内容、首屏、输入／滚动阻塞及排队／准备耗时，检测真实内容就绪；保留固定夹具、机器／工具链／源码信息和前后原始样本。测量产物放在仓库外。
   - 入口：[真实窗口脚本](../scripts/measure-source-reader.py)、[测量装配](../crates/glim-app/src/app/reader_measurement.rs)、[测量范围](reader-resources.zh-CN.md)。
-- [ ] **P3：真实缓存收益。** 进程内和磁盘缓存已实现；现有 `diagram_cache` 基准只测准备好的 PNG 查找／发布，磁盘缓存测试覆盖重开、失效、损坏、回收和取消，仍缺包含真实渲染引擎及首屏的完整收益对照。
+- [ ] **P3：真实缓存收益。** 进程内和磁盘缓存已实现；现有 `diagram_cache` 基准只测准备好的 PNG 查找／发布，磁盘缓存测试覆盖重开、失效、损坏、旧缓存迁移和取消，仍缺包含真实渲染引擎及首屏的完整收益对照。
   - 完成条件：覆盖首次打开、关闭标签再开、退出重开、滚出／返回、失效及资源压力；分别报告展示／服务／磁盘命中、未命中、等待、回收、实际避免的准备工作及首屏延迟，包含首次环境指纹初始化成本。
   - 入口：[缓存基准](../crates/glim-services/benches/diagram_cache.rs)、[磁盘缓存及测试](../crates/glim-services/src/markdown_preview/disk_cache.rs)、[展示缓存](../crates/glim-app/src/views/reader/diagrams.rs)。
 - [ ] **P4：实机运行验收。** 架构 CI 执行定向服务和原生契约测试，打包工作流构建并校验两种架构的安装包。Intel 交互、完整 UI、多窗口和资源压力仍须实机验收。
@@ -68,7 +70,7 @@
 | 继续工作 | 工作区／标签和书籍位置已有持久化，草稿已有检查点与恢复；通用滚动、光标、媒体进度恢复尚未统一，异常退出／多实例下的可靠性仍需验收。 | [会话模型](../crates/glim-core/src/session.rs)、[存储结构](../crates/glim-services/src/storage/schema.sql)、[草稿](../crates/glim-services/src/drafts.rs) |
 | 图表 | Salt／Chen 已有常见语法适配，完整方言、预处理及外部资源兼容仍受限。 | [Salt](../scripts/markdown/salt.js)、[Chen](../scripts/markdown/chen.js) |
 | 专业文件 | GPX／KML 已有坐标表，OBJ／STL 已有静态投影；GIS 地图、3D 交互及 GGUF／ONNX／NPZ 专用阅读器尚未提供。 | [地理表格](../crates/glim-services/src/geo.rs)、[静态投影](../crates/glim-services/src/vector_formats.rs)、[格式目录](../assets/format-catalog.json) |
-| 安装 | 已有临时签名和 Sparkle 签名更新源；Developer ID 发布与 Apple 公证流程仍需证书、凭据及接入。 | [应用签名](../scripts/sign-macos.py)、[更新源](../scripts/create-update-feeds.py)、[发布流程](releasing.zh-CN.md) |
+| 安装 | 已有临时签名和 Sparkle 签名更新源；Developer ID 发布与 Apple 公证流程仍需证书、凭据及接入。 | [应用签名](../scripts/macos/sign-macos.py)、[更新源](../scripts/macos/create-update-feeds.py)、[发布流程](releasing.zh-CN.md) |
 
 ## 仍需覆盖的实机场景
 

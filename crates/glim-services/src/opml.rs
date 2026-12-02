@@ -93,10 +93,11 @@ mod tests {
     use super::*;
     #[test]
     fn prepared_outline_matches_independent_reader_contract() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/reader-contracts");
+        let root =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/reader-contracts");
         let mut actual = read(&root.join("outline.opml"), &Cancellation::default()).unwrap();
         let expected: Document = serde_json::from_str(include_str!(
-            "../../../assets/reader-contracts/outline.json"
+            "../../../tests/fixtures/reader-contracts/outline.json"
         ))
         .unwrap();
         actual.path = expected.path.clone();

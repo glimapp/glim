@@ -6,6 +6,8 @@ Open **Settings → App integrations**, then choose **Add integration** beside a
 
 Choose **Settings → App integrations → Terminal and agent tools → Set up**. Glim configures your shell PATH and installs its skill for detected compatible agents. Open a new terminal or agent session to use it.
 
+Run `glim --help` for the installed build’s commands. The bundled [Glim skill](../skills/glim/SKILL.md) describes common commands and their outputs.
+
 Skill setup supports Codex, Claude Code, Gemini CLI, GitHub Copilot (including VS Code), OpenCode and Cursor. Glim preserves conflicting files. Resolve the conflict and run setup again. Claude Desktop can use the MCP integration below.
 
 | Client | User-level destination | Usage |

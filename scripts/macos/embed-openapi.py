@@ -3,8 +3,8 @@
 import sys
 from pathlib import Path
 
-root = Path(__file__).resolve().parent.parent
-html = (root / 'assets/openapi/viewer.html').read_text()
+root = Path(__file__).resolve().parents[2]
+html = (root / 'native/OpenAPIViewer.html').read_text()
 delimiter = '####'
 if f'"""{delimiter}' in html or f'\\{delimiter}(' in html:
     raise ValueError('OpenAPI HTML conflicts with Swift raw-string delimiters')

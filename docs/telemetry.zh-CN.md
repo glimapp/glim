@@ -17,7 +17,7 @@
 指标统一称为**开启使用统计的活跃安装数**。以正数 `foreground_segment.duration_ms` 对应的安装标识去重，包含主页、设置和未命名草稿。仅启动、后台通信、诊断和下载不证明前台使用；前台停留仍可能包含空闲。没有上报的状态是未知，不能算作流失；关闭使用统计后没有替代心跳。
 
 ```sh
-python3 scripts/telemetry-activity-report.py events.jsonl --app-id <正式应用ID> --output-dir activity-report
+python3 scripts/telemetry/telemetry-activity-report.py events.jsonl --app-id <正式应用ID> --output-dir activity-report
 ```
 
 报表支持与格式报表相同的导出格式和私有安装排除列表，输出 `active-installations.csv`、`observed-return.csv`、`summary.json`。摘要统计截至 UTC+8 的 `--as-of YYYY-MM-DD` 当日、近 7 个和近 30 个日历日的去重活跃安装数，默认截至各应用最后导出日期。跨天数值对整个窗口去重，不相加每日数量。需导出完整目标区间；摘要记录实际观察到的导出日期，不据此保证数据完整。缺少标识的记录单列，不补造身份。schema 4 之前的前台记录沿用旧总开关，schema 4 要求 `usage_statistics=true`。
@@ -41,7 +41,7 @@ Aptabase 的 `systemProps.isDebug` 按构建来源区分。本地 `cargo run`、
 提供离线报表脚本：
 
 ```sh
-python3 scripts/telemetry-format-report.py events.json --output formats.csv
+python3 scripts/telemetry/telemetry-format-report.py events.json --output formats.csv
 ```
 
 输入支持 JSON 数组、JSONL、CSV，字段为 `eventName`/`event_name`、`sessionId`/`session_id`、`props`/`properties`（CSV 中属性为 JSON 字符串）。脚本按去重安装数排序，输出打开次数、会话数、失败率、耗时分位数、原生加载失败、前台秒数和缺少身份的打开数，并按事件序号去除重复导出行。覆盖率分母为这份导出中出现的全部可识别安装；应导出同一时间范围的完整事件，仅导出文件事件会得到文件使用者内部覆盖率。时间与版本在导出时先筛选。脚本不会自动获取线上数据，旧版只有启动事件的数据无法补算历史格式榜。
@@ -146,7 +146,7 @@ python3 scripts/telemetry-format-report.py events.json --output formats.csv
 默认 `timeline.csv` 和 `actions.csv` 排除历史 `reader_job`、`resource_sample`、`system_profile`；排查旧版本时可传 `--include-performance`。历史资源样本仍进入 `resources.csv` 与 `resource-peaks.csv`，当前构建不产生新样本。
 
 ```sh
-python3 scripts/telemetry-detail-report.py events.json --output-dir report
+python3 scripts/telemetry/telemetry-detail-report.py events.json --output-dir report
 ```
 
 生成 `timeline.csv`（逐条事件及完整安全属性）、`actions.csv`（事件/格式/阅读器/动作/来源/结果/schema/阶段/存储/布局/搜索模式分组）、`shortcuts.csv`（命令与可读组合键、键位来源排行）、`layouts.csv`（按存储与布局的去重安装数、正数前台片段秒数）、`resources.csv`（活动格式下主进程指标的样本数、P50/P95/最大值）。支持与格式榜相同的 JSON/JSONL/CSV 输入；相同会话与序号的导出重复行只算一次。时间线保留导出顺序，可按会话与事件序号查看链路；不是可靠的全局因果排序。先在导出中筛选版本与时间范围，再比较报表。安装数缺失时不会伪造人数。

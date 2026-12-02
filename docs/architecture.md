@@ -14,28 +14,42 @@ Read module boundaries first, then workspaces and editing, file loading and read
 
 ### Modules and dependency direction
 
-See [architecture governance](architecture-governance.zh-CN.md) for the subsystem ownership map, architecture decisions and current task pool.
+The Rust workspace has three crates. Arrows show compile-time dependencies. Rust build scripts compile the Swift bridges with Apple's toolchain.
 
 ```text
-crates/
-  glim-core/src/       document, session and update values; no I/O or GPUI
-  glim-services/src/   filesystem, watchers, format parsing, backups and preferences; no UI
-  glim-app/src/
-    app/              startup, actions, menus, locale, diagram engine and updater coordination
-      cli.rs          terminal dispatch for Markdown export, file opening, format catalog and MCP
-    views/
-      workspace_window.rs  window-level ownership and workspace-tab switching
-      workspace/      readers, tabs, loading, navigation, search dialog, editing and update-session restoration
-      reader/         source, markup, data trees/tables, images, native previews, XMind
-      explorer.rs     lazy directory tree, sticky ancestors and filename/path tooltips
-      minimap.rs      document overview
-integrations/terminal.rs  user CLI, shell PATH and agent skill setup (glim-services)
-native/               embedded macOS previews, settings helper and Sparkle bridge
-assets/               branding, file icons, syntax queries, offline engines and bundle metadata
-scripts/              packaging, signing, feed generation and focused native checks
+glim-app ──→ glim-services ──→ glim-core
+    └──────────────────────────────↗
 ```
 
-Dependencies are one-way: `glim-app → glim-services → glim-core`; app may also use core directly. GPUI Kit is pinned and Cargo.lock retained. Blocking file work runs on the background executor. Render methods compose cached state, not filesystem scans or commands. Views retain their entities, subscriptions and cancellable task handles.
+| Code | Responsibility |
+| --- | --- |
+| [glim-app](../crates/glim-app/src) | `app/` starts the app, routes external open requests and owns editing sessions. `views/` manages windows, workspaces, tabs and reader interactions. |
+| [glim-services](../crates/glim-services/src) | Reads and writes files, identifies and prepares formats, schedules background work, accesses SSH and persists workspace state and preferences in SQLite. The UI and CLI share this layer. |
+| [glim-core](../crates/glim-core/src) | Owns document, session and resource-budget types and pure computations. I/O and GPUI belong in the outer layers. |
+| [native](../native) | AppKit, PDFKit, WebKit and Quick Look previews called from Rust, plus FinderSync, the Sparkle updater bridge and the offline OpenAPI page. |
+| [assets](../assets) | App inputs. `branding/` supplies product art and the repository screenshot, `navigation/` supplies UI icons, `file-icons/` supplies format icons, `fonts/` and `locales/` supply fonts and translations, and `macos/` supplies app and Finder bundle metadata. |
+| [scripts](../scripts/README.md) · [Workflows](../.github/workflows) | Builds, asset generation, contract checks, update feeds and installers. Git ignores local `target/` and `dist/` outputs. |
+| [Shared test fixtures](../tests/fixtures/reader-contracts) · [examples](../examples) | The app and services tests share the same reader inputs and expected results. Examples are sample files for users to open. |
+| [skills](../skills/glim/SKILL.md) · [vendor](../vendor) · [config](../config) | The agent skill shipped with the app, Cargo's pinned local GPUI patches and the telemetry routing configuration used for releases. |
+
+### Follow a local file into a reader
+
+1. macOS delivers local open requests from Finder, the CLI and agent tools to [file_open.rs](../crates/glim-app/src/app/file_open.rs). It selects a workspace, reuses an open tab where possible and sends new loads to [loading.rs](../crates/glim-app/src/views/workspace/loading.rs). Explorer uses the workspace loading path too.
+2. The [provider registry](../crates/glim-services/src/documents/registry.rs) identifies and reads the file in the background. Services hand the workspace a [documents::Content](../crates/glim-services/src/documents/mod.rs) value, such as prepared text, an image or a path for native preview.
+3. [construction.rs](../crates/glim-app/src/views/reader/construction.rs) builds the stateful reader from `Content`. SQLite gets its own table reader. A PDF goes through the [Rust bridge](../crates/glim-app/src/views/reader/native_bridge.rs) into the [Swift controller](../native/EmbeddedPreview.swift). Rendering uses prepared state. Filesystem scans and commands run in background tasks.
+4. For editable text, [DocumentSession](../crates/glim-app/src/app/document_session.rs) owns document identity and the saved snapshot, [EditSession](../crates/glim-app/src/app/edit_session.rs) owns the editor and unsaved changes, and the [workspace save coordinator](../crates/glim-app/src/views/workspace/editing.rs) schedules writes. On restart, [session restoration](../crates/glim-app/src/app/workspace_sessions.rs) rebuilds windows and tabs from [SQLite session records](../crates/glim-services/src/storage/sessions.rs).
+
+### Find the source of a change
+
+| What you want to change | Source and consumers |
+| --- | --- |
+| Add a format or change a file association | The [format catalog](../assets/format-catalog.json) generates extension and icon associations and format documentation. Probing and parsing live in services. Reader assembly lives in app. See the [module contracts](reader-modules.md). |
+| Change source highlighting | [highlights](../assets/highlights) supplies Tree-sitter queries and light and dark color roles. [languages.rs](../crates/glim-app/src/app/languages.rs) configures grammars and queries. |
+| Change diagrams or math in Markdown | [scripts/markdown](../scripts/markdown) holds the renderer source and locked dependencies. [assets/markdown](../assets/markdown/README.md) holds the offline runtime assets embedded by the Rust build. |
+| Change reader thresholds or actions | [reader-limits.json](../assets/reader-limits.json) owns thresholds. [reader-actions.json](../assets/reader-actions.json) owns action IDs and presets. Build scripts generate the language-specific consumers. |
+| Change the bundle or agent capabilities | The [bundle script](../scripts/bundle-macos.sh) assembles the app, native helpers, CLI and skill. Terminal command dispatch lives in [cli.rs](../crates/glim-app/src/app/cli.rs). Installation paths live in [terminal.rs](../crates/glim-services/src/integrations/terminal.rs). |
+
+The [architecture check](../scripts/check-architecture.py) enforces dependency direction, format registration and selected presentation boundaries. For subsystem ownership and design decisions, see [architecture governance](architecture-governance.zh-CN.md) (Chinese). Remaining work and verification gaps live in the [backlog](TODO.md).
 
 `app/reader_fonts` registers bundled font faces with GPUI and supplies the options in Settings. Readers use the theme's monospace family. Services store the selected font ID in SQLite. Add a family to the catalog with a stable ID, the upstream font files, and the license in [assets/fonts](../assets/fonts).
 
@@ -382,7 +396,7 @@ SVG thumbnail preparation reads viewport dimensions from the XML root, sanitizes
 
 ### Browser HTML preview
 
-JSON files with a top-level `openapi` 3.x or `swagger` 2.0 marker open in an offline API reference. `services/openapi` probes the root independently of filenames, then creates a private streamed snapshot and SQLite node/endpoint index on a cancellable background job. `documents::Content::OpenApi` retains the ordinary full or paged source content; `reader/openapi` adapts the index into the existing source/preview projection and native surface. The source editor remains the sole editing/save owner; returning to preview uses its current snapshot, while paged edits require saving first. JSON formatting and graph controls remain available in source mode. `native/OpenAPIResources.swift` serves the signed `assets/openapi/viewer.html` plus bounded read-only query windows through `glim-api`. Endpoint pages group by the first tag and show method, path and summary; expandable fields cover parameters (including path-item parameters), request bodies, responses, examples, schemas and security definitions. Local JSON Pointer references expand on demand; cyclic references retain raw-value access. Long values keep complete JSON byte pages. One open sibling per level and one open operation bound the DOM; closing a branch cancels its requests. Hiding the reader drops WebKit and cancels pending preparation while retaining the prepared disk index. Labels, pages and parser depth use the shared reader policy; no total document-size gate is imposed. Both native executables embed the same viewer. JSON is supported; YAML, external references, Markdown rendering inside descriptions, spec validation beyond JSON syntax, and request execution are not provided. WebKit find searches the currently loaded content.
+JSON files with a top-level `openapi` 3.x or `swagger` 2.0 marker open in an offline API reference. `services/openapi` probes the root independently of filenames, then creates a private streamed snapshot and SQLite node/endpoint index on a cancellable background job. `documents::Content::OpenApi` retains the ordinary full or paged source content; `reader/openapi` adapts the index into the existing source/preview projection and native surface. The source editor remains the sole editing/save owner; returning to preview uses its current snapshot, while paged edits require saving first. JSON formatting and graph controls remain available in source mode. `native/OpenAPIResources.swift` serves the signed `native/OpenAPIViewer.html` plus bounded read-only query windows through `glim-api`. Endpoint pages group by the first tag and show method, path and summary; expandable fields cover parameters (including path-item parameters), request bodies, responses, examples, schemas and security definitions. Local JSON Pointer references expand on demand; cyclic references retain raw-value access. Long values keep complete JSON byte pages. One open sibling per level and one open operation bound the DOM; closing a branch cancels its requests. Hiding the reader drops WebKit and cancels pending preparation while retaining the prepared disk index. Labels, pages and parser depth use the shared reader policy; no total document-size gate is imposed. Both native executables embed the same viewer. JSON is supported; YAML, external references, Markdown rendering inside descriptions, spec validation beyond JSON syntax, and request execution are not provided. WebKit find searches the currently loaded content.
 
 `reader/markup` retains a `NativeReader` for HTML while keeping the ordinary source editor, saving and reading-mode preferences. HTML source mode does not initialize WebKit until preview is requested; switching back to preview uses the current editor snapshot. `native/HTMLPreview.swift` owns a persistent WKWebView, CSS/JavaScript execution, fragment navigation and a loading/error state. A nonpersistent website data store isolates preview storage. Local links return through the native bridge to Glim's existing file/URL navigation, so the displayed document and source tab do not silently diverge. Popup/dialog overlays and inactive tabs hide the native surface.
 
@@ -440,7 +454,7 @@ File-fullscreen mode observes macOS window bounds and clears its reader-only sta
 
 ### Telemetry
 
-Usage and diagnostics consent are independent values in `services::telemetry::Consent`, atomically persisted by preferences. The app owns worker replacement, cancellation and serialized saves. Producers enforce the channel boundary before queueing. The synchronized native bridge separately gates usage aggregation and error callbacks. A diagnostics-only worker neither reads installation identity nor posts analytics; with both channels disabled no telemetry worker runs. `scripts/telemetry-activity-report.py` derives observed active installations and return from opted-in foreground segments, keeping missing observations unknown.
+Usage and diagnostics consent are independent values in `services::telemetry::Consent`, atomically persisted by preferences. The app owns worker replacement, cancellation and serialized saves. Producers enforce the channel boundary before queueing. The synchronized native bridge separately gates usage aggregation and error callbacks. A diagnostics-only worker neither reads installation identity nor posts analytics; with both channels disabled no telemetry worker runs. `scripts/telemetry/telemetry-activity-report.py` derives observed active installations and return from opted-in foreground segments, keeping missing observations unknown.
 
 Typed, bounded Aptabase producers live in services; the app owns consent and worker lifetime. Diagnostics feed classified errors without raw text. Workspace usage owns foreground segments; the existing native bridge registers a numeric-only Swift reader callback. Random installation identity is created on the enabled worker for cross-session format reach. Routine telemetry focuses on feature usage and outcomes; per-job events, periodic resource sampling and hardware profiles are absent. SSH opens and restored reader capabilities identify their storage and trigger; configuration actions, find entry and embedded-image use have explicit events. GPUI resolved-command observation and workspace scroll aggregation avoid document text; native scrolling and shortcuts reuse shared reader routes. A consent generation invalidates native aggregates on opt-out/re-enable. See [event semantics, metric units and prioritization](telemetry.md).
 

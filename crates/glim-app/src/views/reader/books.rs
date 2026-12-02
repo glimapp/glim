@@ -544,7 +544,7 @@ mod tests {
         let path = dir.path().join("fixture.fb2");
         std::fs::write(
             &path,
-            include_bytes!("../../../../../assets/reader-contracts/book.fb2"),
+            include_bytes!("../../../../../tests/fixtures/reader-contracts/book.fb2"),
         )
         .unwrap();
         (dir, path)
@@ -552,7 +552,7 @@ mod tests {
     fn epub_fixture() -> (tempfile::TempDir, std::path::PathBuf) {
         let dir = tempfile::tempdir().unwrap();
         let entries: HashMap<String, String> = serde_json::from_str(include_str!(
-            "../../../../../assets/reader-contracts/book.epub.json"
+            "../../../../../tests/fixtures/reader-contracts/book.epub.json"
         ))
         .unwrap();
         for (name, text) in entries {

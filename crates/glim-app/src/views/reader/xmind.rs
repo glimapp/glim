@@ -709,7 +709,7 @@ mod tests {
     #[test]
     fn shared_contract_preserves_hierarchy_and_fold_geometry() {
         let document: MindMap = serde_json::from_str(include_str!(
-            "../../../../../assets/reader-contracts/graph.json"
+            "../../../../../tests/fixtures/reader-contracts/graph.json"
         ))
         .unwrap();
         let sheet = &document.sheets[0];

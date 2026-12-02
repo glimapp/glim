@@ -6,6 +6,8 @@
 
 打开 **设置 → 应用集成 → 终端与 Agent 工具 → 配置**。Glim 会设置终端 PATH，并为检测到的兼容 Agent 安装 Glim skill。打开新终端或新的 Agent 会话即可使用。
 
+用 `glim --help` 查看当前安装版本的命令。常用命令和输出约定见随 App 安装的 [Glim Skill](../skills/glim/SKILL.md)。
+
 支持 Codex、Claude Code、Gemini CLI、GitHub Copilot（含 VS Code）、OpenCode 和 Cursor。已有的同名文件会保留；可在解决冲突后再次点击配置。Claude Desktop 可使用下方的 MCP 集成。
 
 | 应用 | 用户级配置位置 | 使用方式 |

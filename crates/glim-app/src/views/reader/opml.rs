@@ -243,7 +243,7 @@ mod tests {
     #[test]
     fn contract_fixture_preserves_order_and_collapse_state() {
         let document = serde_json::from_str(include_str!(
-            "../../../../../assets/reader-contracts/outline.json"
+            "../../../../../tests/fixtures/reader-contracts/outline.json"
         ))
         .unwrap();
         let mut reader = OpmlReader::new(

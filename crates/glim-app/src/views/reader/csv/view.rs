@@ -238,7 +238,7 @@ mod tests {
 
     fn contract_page(pool: &ResourcePool) -> TablePage {
         let expected: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../../../../assets/reader-contracts/table.json"
+            "../../../../../../tests/fixtures/reader-contracts/table.json"
         ))
         .unwrap();
         let mut rows = TextRowsBuilder::new(pool);

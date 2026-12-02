@@ -12,7 +12,7 @@ Office documents & PDFs · Ebooks & notes · Images & fonts · Media & subtitles
 
 [Format compatibility](docs/file-format-support.md)
 
-![Glim showing the macOS window controls, a collapsed workspace sidebar, the file tree and a Markdown preview](assets/readme/workspace.png)
+![Glim showing the macOS window controls, a collapsed workspace sidebar, the file tree and a Markdown preview](assets/branding/workspace.png)
 
 ## Download
 

@@ -29,7 +29,7 @@ for path in paths:
         if 'Mach-O' in description:
             signing_units.append(path)
 for path in sorted(signing_units, key=lambda p: len(p.parts), reverse=True) + [bundle]:
-    entitlements = (['--entitlements', str(Path(__file__).resolve().parent.parent /
+    entitlements = (['--entitlements', str(Path(__file__).resolve().parents[2] /
                      'assets/macos/Finder.entitlements')]
                     if path.name == 'GlimFinder.appex' else [])
     subprocess.run(['codesign', *options, *entitlements, str(path)], check=True)

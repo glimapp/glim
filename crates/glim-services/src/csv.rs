@@ -247,11 +247,12 @@ mod tests {
     }
     #[test]
     fn prepared_page_matches_independent_table_contract() {
-        let expected: serde_json::Value =
-            serde_json::from_str(include_str!("../../../assets/reader-contracts/table.json"))
-                .unwrap();
+        let expected: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/reader-contracts/table.json"
+        ))
+        .unwrap();
         let page = read_page(
-            include_bytes!("../../../assets/reader-contracts/table.csv").as_slice(),
+            include_bytes!("../../../tests/fixtures/reader-contracts/table.csv").as_slice(),
             b',',
             0,
             0,

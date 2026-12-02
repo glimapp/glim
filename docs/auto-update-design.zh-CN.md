@@ -97,7 +97,7 @@ Intel／管理员目录实机验收、Apple 公证、换钥、beta 频道、增�
 - `glim-app/src/app/updates.rs`：全局状态、任务、锁与安装／退出批准。
 - `app/updater_bridge.rs` / `native/Updater.swift`：主线程 FFI 与 Sparkle 自定义 driver/delegate。
 - `views/updates.rs` / `workspace/session.rs`：共用界面和阅读器恢复。
-- `scripts/create-update-feeds.py` / `.github/workflows/release.yml`：验证签名草稿、保留兼容历史及上传回下载检查。
+- `scripts/macos/create-update-feeds.py` / `.github/workflows/release.yml`：验证签名草稿、保留兼容历史及上传回下载检查。
 
 参见[架构](architecture.zh-CN.md)、[发布检查](releasing.zh-CN.md#隔离更新验证)和[待完成事项](TODO.zh-CN.md)。
 

@@ -10,5 +10,5 @@ xcrun swiftc -swift-version 5 -F "$GLIM_SPARKLE_DIR" -framework Sparkle \
     native/Updater.swift native/tests/UpdaterTests.swift -o "$updater_test_dir/updater-tests"
 "$updater_test_dir/updater-tests"
 
-python3 scripts/test-updater-configuration.py
-python3 scripts/test-macos-signing.py
+python3 scripts/macos/test-updater-configuration.py
+python3 scripts/macos/test-macos-signing.py

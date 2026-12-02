@@ -880,7 +880,7 @@ mod tests {
         let result = std::process::Command::new("/usr/bin/sqlite3")
             .arg(path)
             .arg(include_str!(
-                "../../../../../assets/reader-contracts/sqlite.sql"
+                "../../../../../tests/fixtures/reader-contracts/sqlite.sql"
             ))
             .output()
             .unwrap();

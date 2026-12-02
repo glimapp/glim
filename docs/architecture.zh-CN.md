@@ -14,34 +14,48 @@
 
 ## 模块与数据流
 
+### 模块与依赖方向
+
+Rust 工作区只有三个 crate。箭头表示编译依赖。原生桥接的 Swift 源码由 Rust 构建脚本调用系统工具链编译。
+
+```text
+glim-app ──→ glim-services ──→ glim-core
+    └──────────────────────────────↗
+```
+
+| 代码 | 负责什么 |
+| --- | --- |
+| [glim-app](../crates/glim-app/src) | `app/` 管启动、外部打开请求和编辑会话。`views/` 管窗口、工作区、标签及各阅读器的交互。 |
+| [glim-services](../crates/glim-services/src) | 读写文件、识别和准备格式、执行后台任务、访问 SSH，以及把工作区和偏好写进 SQLite。可由窗口和 CLI 共用。 |
+| [glim-core](../crates/glim-core/src) | 文档、会话和资源预算的数据类型及纯计算。依赖边界把 I/O 和 GPUI 留给上层。 |
+| [native](../native) | Rust 调用的 AppKit、PDFKit、WebKit 和 Quick Look 预览，另有 FinderSync 扩展、Sparkle 更新桥接和离线 OpenAPI 页面。 |
+| [assets](../assets) | 应用输入。`branding/` 放品牌图和仓库截图，`navigation/` 放界面图标，`file-icons/` 放文件类型图标，`fonts/` 和 `locales/` 分别提供字体和翻译，`macos/` 提供 App 与 Finder 扩展打包元数据。 |
+| [scripts](../scripts/README.md) · [工作流](../.github/workflows) | 构建、资源生成、契约检查、更新源和安装包。Git 忽略本地 `target/` 与 `dist/`。 |
+| [共享测试样例](../tests/fixtures/reader-contracts) · [examples](../examples) | 前者供 app 与 services 校验阅读器使用的同一份输入和期望结果。后者提供给用户打开体验的示例。 |
+| [skills](../skills/glim/SKILL.md) · [vendor](../vendor) · [config](../config) | 随 App 安装的 Agent Skill、Cargo 固定的本地 GPUI 补丁，以及发布使用的遥测路由配置。 |
+
+### 从一个本地文件追到界面
+
+1. Finder、CLI 和 Agent 的本地打开请求经 macOS 送到 [file_open.rs](../crates/glim-app/src/app/file_open.rs)。它选工作区、复用已有标签，必要时交给 [loading.rs](../crates/glim-app/src/views/workspace/loading.rs) 排后台加载。Explorer 也复用工作区的加载入口。
+2. [文件提供者注册表](../crates/glim-services/src/documents/registry.rs) 按顺序识别和读取文件。[documents::Content](../crates/glim-services/src/documents/mod.rs) 把文本、图片、原生预览路径等结果交回工作区。
+3. [construction.rs](../crates/glim-app/src/views/reader/construction.rs) 将 `Content` 装配成持有状态的阅读器。例如 SQLite 走自己的表格阅读器，PDF 经 [Rust 原生桥](../crates/glim-app/src/views/reader/native_bridge.rs) 进入 [Swift 控制器](../native/EmbeddedPreview.swift)。视图绘制使用已准备的状态，文件扫描和命令执行走后台任务。
+4. 如果文件支持编辑，[DocumentSession](../crates/glim-app/src/app/document_session.rs) 持有文档身份和保存快照，[EditSession](../crates/glim-app/src/app/edit_session.rs) 持有编辑器和未保存的改动，[工作区保存协调器](../crates/glim-app/src/views/workspace/editing.rs) 安排写回。重启时由 [会话恢复](../crates/glim-app/src/app/workspace_sessions.rs) 读取 [SQLite 会话记录](../crates/glim-services/src/storage/sessions.rs) 重建窗口和标签。
+
+### 改动从哪里下手
+
+| 想改的能力 | 源头与消费方 |
+| --- | --- |
+| 增加格式或改文件关联 | [格式目录](../assets/format-catalog.json) 生成扩展名、图标关联和格式文档。实际探测和解析在 services，阅读器装配在 app。见[模块契约](reader-modules.zh-CN.md)。 |
+| 改源码着色 | [highlights](../assets/highlights) 保存 Tree-sitter 查询和深浅色角色，[languages.rs](../crates/glim-app/src/app/languages.rs) 配置语法及查询。 |
+| 改 Markdown 图表或公式 | [scripts/markdown](../scripts/markdown) 是带版本锁的渲染源码，[assets/markdown](../assets/markdown/README.md) 是 Rust 构建内嵌的离线资源。 |
+| 改阅读器阈值或动作 | [reader-limits.json](../assets/reader-limits.json) 统一阈值，[reader-actions.json](../assets/reader-actions.json) 统一动作 ID 和预设。构建脚本生成各语言的消费代码。 |
+| 改发布包或 Agent 能力 | [打包脚本](../scripts/bundle-macos.sh) 组装 app、原生辅助进程、CLI 和 Skill。终端命令在 [cli.rs](../crates/glim-app/src/app/cli.rs)，安装路径在 [terminal.rs](../crates/glim-services/src/integrations/terminal.rs)。 |
+
+依赖方向、格式注册和部分纯展示边界由 [架构检查](../scripts/check-architecture.py) 守住。子系统所有权与设计取舍见[架构治理](architecture-governance.zh-CN.md)，尚未完成的工作与验收见[待办](TODO.zh-CN.md)。
+
 `views/integrations` 是设置页持续持有的实体，负责发现应用、展示各应用的配置状态及短暂反馈。`services/integrations/discovery` 合并常见配置目录、Profile 目录、应用 bundle 标识、支持的环境变量覆盖和用户指定文件，按工具与真实路径去重。`services/integrations` 进行带备份的原子修改，保留 TOML 和 JSON/JSONC 中的其他配置与注释；遇到同名冲突或扫描后发生的修改时拒绝覆盖。`services/integrations/mcp` 由应用集成入口或终端命令 `glim mcp` 启动，早于界面初始化，通过本地 stdio 工具将已有文件或文件夹交给 macOS 打开。它不返回文件内容、不访问远端 URL，也不修改调用方的工具审批策略。支持范围与配置路径见[应用集成](app-integrations.zh-CN.md)。
 
 `services/integrations/codex` 在界面启动前处理 Codex 的 JSON 标准输入请求，通过 LaunchServices 打开本地路径，通过经过校验的 `glim://open-remote` 元数据处理 SSH 文件，不执行传入的终端命令。`app/remote_open` 保留串行验证任务，复用已有连接和工作区，将远端文件交给现有恢复与下载队列。独立的启动任务迁移已识别的旧版 Glim 文件处理器和图标，保留 Codex 编辑器偏好；内嵌 PNG 的 data URL 同时用于网页视图与原生右键菜单。配置发现本身只读。
-
-### 模块与依赖方向
-
-子系统所有权、架构决策和治理进度见[架构治理](architecture-governance.zh-CN.md)。
-
-```text
-crates/
-  glim-core/src/       文档、会话与更新数据；无 I/O 和 GPUI
-  glim-services/src/   文件系统、监听、格式解析、备份和偏好；无 UI
-  glim-app/src/
-    app/              启动、动作、菜单、语言、图表引擎和更新协调
-      cli.rs          分派终端的 Markdown 导出、文件打开、格式目录和 MCP 命令
-    views/
-      workspace_window.rs  窗口级工作区 tab 的持有与切换
-      workspace/      标签、加载、导航、编辑和更新会话恢复
-      reader/         原文、排版、数据树／表、图片、原生预览和 XMind
-      explorer.rs     按需目录树、置顶祖先与完整名称／路径浮窗
-      minimap.rs      文档概览
-integrations/terminal.rs  用户级 CLI、shell PATH 和 Agent Skills 安装（glim-services）
-native/               内嵌 macOS 预览、设置辅助程序和 Sparkle 桥接
-assets/               品牌、文件图标、语法查询、离线引擎和包元数据
-scripts/              打包、签名、更新清单与专项原生检查
-```
-
-依赖单向：`glim-app → glim-services → glim-core`，app 也可直接依赖 core。固定 GPUI Kit、保留 Cargo.lock。阻塞文件工作走后台执行器；render 只组合缓存状态，不扫描目录或执行命令。视图持有实体、订阅和可取消任务句柄。
 
 `app/reader_fonts` 向 GPUI 注册随应用分发的字体，并提供设置页的选项。阅读器使用主题的等宽字体。服务层在 SQLite 中保存所选字体的 ID。添加字体时，在目录代码中登记稳定 ID，并将上游字体文件和许可证放入 [assets/fonts](../assets/fonts)。
 

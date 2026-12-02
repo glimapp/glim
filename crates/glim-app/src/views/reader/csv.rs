@@ -232,7 +232,7 @@ mod tests {
             |text: &str| Arc::new(TextSnapshot::from_chunks(std::iter::once(text), &pool).unwrap());
         let first = snapshot("obsolete,value\nold,old\n");
         let current = snapshot(include_str!(
-            "../../../../../assets/reader-contracts/table.csv"
+            "../../../../../tests/fixtures/reader-contracts/table.csv"
         ));
         let table = cx.update(|cx| cx.new(CsvTable::new));
         cx.update(|cx| {

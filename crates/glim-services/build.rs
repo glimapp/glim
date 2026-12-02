@@ -75,11 +75,11 @@ fn main() {
     println!("cargo:rerun-if-changed=../../native/ReaderFind.swift");
     println!("cargo:rerun-if-changed=../../native/HTMLPreview.swift");
     println!("cargo:rerun-if-changed=../../native/OpenAPIResources.swift");
-    println!("cargo:rerun-if-changed=../../assets/openapi/viewer.html");
-    println!("cargo:rerun-if-changed=../../scripts/embed-openapi.py");
+    println!("cargo:rerun-if-changed=../../native/OpenAPIViewer.html");
+    println!("cargo:rerun-if-changed=../../scripts/macos/embed-openapi.py");
     assert!(
         Command::new("python3")
-            .arg("../../scripts/embed-openapi.py")
+            .arg("../../scripts/macos/embed-openapi.py")
             .arg(&limits_out)
             .status()
             .expect("Embed API reference")

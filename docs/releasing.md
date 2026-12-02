@@ -48,6 +48,8 @@ scripts/package-dmg.sh x86_64
 
 The unconfigured bundle command creates a local manual-download build, not an updater-enabled release. Default output is `dist/Glim.app`; architecture packages use `dist/release-<arch>/Glim.app`, `Glim-<version>-macos-<arch>.dmg` and `.sha256`. `GLIM_BUNDLE_DIR` overrides the bundle path; legacy `GLIMPSE_BUNDLE_DIR` remains accepted.
 
+Packaging and CI create `dist/` for build and release output. The installed app at `/Applications/Glim.app` runs independently. GitHub Actions can upload selected DMGs and checksums, and GitHub Releases distributes the published files.
+
 `target/` and `dist/` are ignored outputs. Normal builds use committed icons and offline diagram assets, not Node.js. To update diagram engine sources/dependencies, run `npm ci --ignore-scripts` and `npm run bundle` in `scripts/markdown/`, then commit the generated assets and licenses.
 
 macOS signing proceeds inside-out through nested executables/bundles/frameworks, then the outer app. `GLIM_CODESIGN_IDENTITY` selects an identity; the default `-` is ad-hoc signing, not Developer ID signing or notarization. The package minimum OS is derived from supported Mach-O deployment commands, with the native Swift bridges requiring at least macOS 11. Verify the actual packaged architecture rather than assuming ARM64.

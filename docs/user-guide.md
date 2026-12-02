@@ -8,7 +8,7 @@ Glim is a file-viewing workspace for Mac. Use it to read a contract, study refer
 
 ## Open files and work with Markdown in the terminal
 
-Run these commands from your project directory. Relative paths work, and quotes preserve spaces in filenames. [Install the terminal command](../README.md#terminal-and-ai-tools)
+Run these commands from your project directory. Relative paths work, and quotes preserve spaces in filenames. [Install the terminal command](app-integrations.md)
 
 ```sh
 glim "meeting notes.md"
