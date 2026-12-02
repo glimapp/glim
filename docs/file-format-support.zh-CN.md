@@ -72,6 +72,7 @@ Glim 在 Apple Silicon 与 Intel Mac 上支持 8 大类文件格式。下表列�
 | 文件 | 可以做什么、有哪些边界 |
 | --- | --- |
 | safetensors | 仅读取头部，显示张量名称、shape、精度、参数量与元数据，不加载或执行权重 |
+| Blender（.blend） | 只读查看场景名、对象名和文件内嵌的缩略图。无需安装 Blender。 |
 | OBJ/STL | 静态网格投影，支持 OBJ 面与 ASCII／二进制 STL，不提供交互旋转、材质或纹理 |
 | GPX/KML | 离线坐标表与 XML 原文，不加载地图底图或外部资源 |
 | NPY | v1/v2/v3 头部及预览范围内的基础小端 f8/f4/i8/i4/u1 数值；其他类型保留元数据，不执行 pickle |

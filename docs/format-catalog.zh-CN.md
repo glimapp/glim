@@ -21,6 +21,7 @@
 | `bash` | text / bytes | — | bash | — | — | console / console |
 | `bazel` | text / bytes | — | python | — | — | bazel / bazel |
 | `bdf` | vector | — | structured | — | ✓ | file / file |
+| `blend` | blender | — | plain | — | ✓ | blender / blender |
 | `bmp` | native, image | — | plain | Images | ✓ | image / image |
 | `bz2` | archive, container-report | — | plain | Archives | ✓ | zip / zip |
 | `bzl` | text / bytes | — | python | — | — | bazel / bazel |

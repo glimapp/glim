@@ -1,4 +1,5 @@
 mod archive;
+mod blender;
 mod books;
 pub(crate) use books::{
     BookContents, BookNextChapter, BookNextPage, BookPreviousChapter, BookPreviousPage,

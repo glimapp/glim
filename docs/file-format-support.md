@@ -72,6 +72,7 @@ Glim supports 8 categories of file formats on Apple Silicon and Intel Macs. The 
 | Files | Actions and limits |
 | --- | --- |
 | safetensors | Tensor names, shapes, dtypes, parameter counts and metadata from the header; weights are not loaded or executed |
+| Blender (.blend) | Read-only scene and object names and the embedded thumbnail, when present. Works without installing Blender. |
 | OBJ/STL | Static mesh projection; OBJ faces and ASCII/binary STL. No interactive rotation, materials or textures |
 | GPX/KML | Offline coordinate table and XML source; no map tiles or external resources |
 | NPY | v1/v2/v3 headers and a bounded preview of basic little-endian f8/f4/i8/i4/u1 values; other types retain metadata, no pickle execution |

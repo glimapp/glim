@@ -48,6 +48,7 @@ impl From<String> for ReadFailure {
 pub enum Content {
     OpenApi(Box<Content>),
     Archive(glim_core::archive::Archive),
+    Blender(crate::blender::Project),
     File(Document),
     Page(crate::paged::TextPage),
     Image(crate::media::ImageDocument),
@@ -63,6 +64,7 @@ impl Content {
         match self {
             Self::OpenApi(source) => source.path(),
             Self::Archive(d) => &d.path,
+            Self::Blender(d) => &d.path,
             Self::File(d) => &d.path,
             Self::Page(d) => &d.path,
             Self::Image(d) => &d.path,
@@ -77,6 +79,7 @@ impl Content {
         match (self, snapshot) {
             (Self::OpenApi(source), snapshot) => source.matches_snapshot(snapshot),
             (Self::File(d), ContentSnapshot::Text(text)) => d.text == text.as_ref(),
+            (Self::Blender(d), ContentSnapshot::Fingerprint(value)) => &d.fingerprint == value,
             (Self::Image(d), ContentSnapshot::Fingerprint(value)) => &d.fingerprint == value,
             (Self::Opml(d), ContentSnapshot::Fingerprint(value)) => &d.fingerprint == value,
             (Self::XMind(d), ContentSnapshot::Fingerprint(value)) => &d.fingerprint == value,

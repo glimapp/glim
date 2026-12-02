@@ -30,6 +30,11 @@
         "xmind"
       ]
     },
+    "Blender": {
+      "suffixes": [
+        "blend"
+      ]
+    },
     "Vector": {
       "suffixes": [
         "obj",
@@ -502,6 +507,13 @@
       "probe": "none"
     },
     {
+      "id": "blender",
+      "sets": [
+        "Blender"
+      ],
+      "probe": "none"
+    },
+    {
       "id": "vector",
       "sets": [
         "Vector"
@@ -798,6 +810,7 @@
         "mermaid",
         "d2",
         "pikchr",
+        "blend",
         "obj",
         "stl",
         "gpx",

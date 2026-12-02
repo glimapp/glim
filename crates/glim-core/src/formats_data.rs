@@ -6,6 +6,7 @@ pub enum FormatSet {
     Drawio,
     Book,
     Xmind,
+    Blender,
     Vector,
     Archive,
     ContainerReport,
@@ -62,6 +63,13 @@ impl FormatSet {
             Self::Xmind => FormatRule {
                 #[rustfmt::skip]
                 suffixes: &["xmind"],
+                #[rustfmt::skip]
+                tails: &[],
+                filename_suffix: false,
+            },
+            Self::Blender => FormatRule {
+                #[rustfmt::skip]
+                suffixes: &["blend"],
                 #[rustfmt::skip]
                 tails: &[],
                 filename_suffix: false,

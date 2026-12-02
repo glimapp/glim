@@ -46,6 +46,7 @@ impl Reader {
                 reader
             }
             Content::Archive(d) => Reader::from_archive(d, cx),
+            Content::Blender(d) => Reader::from_blender(d, cx),
             Content::File(d) => Reader::new(d, window, cx),
             Content::Page(d) => Reader::from_page(d, window, cx),
             Content::Image(d) => Reader::from_image(d, window, cx),
@@ -117,6 +118,26 @@ impl Reader {
             structured_controls: None,
             projection: None,
             renderer: Renderer::entity(cx.new(|cx| archive::ArchiveReader::new(document, cx))),
+        }
+    }
+    fn from_blender(document: glim_services::blender::Project, cx: &mut App) -> Self {
+        Self {
+            active: std::cell::Cell::new(None),
+            title: document.path.display().to_string().into(),
+            document: DocumentSession::new(
+                document.path,
+                ContentSnapshot::Fingerprint(document.fingerprint),
+            ),
+            structured_controls: None,
+            projection: None,
+            renderer: Renderer::entity(cx.new(|_| {
+                blender::BlenderReader::new(
+                    document.version,
+                    document.scenes,
+                    document.objects,
+                    document.thumbnail,
+                )
+            })),
         }
     }
     pub fn from_sqlite(path: PathBuf, window: &mut Window, cx: &mut App) -> Self {

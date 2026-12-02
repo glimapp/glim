@@ -1,7 +1,7 @@
 use super::Content;
 use crate::{
-    archive, books, drawio, executables, formats, media, opml, plist, preview, safetensors, sqlite,
-    vector_formats, work::Cancellation, xmind,
+    archive, blender, books, drawio, executables, formats, media, opml, plist, preview,
+    safetensors, sqlite, vector_formats, work::Cancellation, xmind,
 };
 use std::path::Path;
 
@@ -43,6 +43,11 @@ pub(super) const READERS: &[FormatReader] = &[
         id: "xmind",
         accepts: xmind::supports,
         open: super::mind_map,
+    },
+    FormatReader {
+        id: "blender",
+        accepts: blender::supports,
+        open: |p, c| blender::read(p, c).map(Content::Blender),
     },
     FormatReader {
         id: "vector",

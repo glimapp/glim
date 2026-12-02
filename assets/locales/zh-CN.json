@@ -1,4 +1,6 @@
 {
+  "Scenes": "场景",
+  "Objects": "对象",
   "Set up": "配置",
   "Install the glim command and skills for detected agents.": "安装 glim 命令，并为检测到的 Agent 配置技能。",
   "Terminal and agent tools": "终端与 Agent 工具",
