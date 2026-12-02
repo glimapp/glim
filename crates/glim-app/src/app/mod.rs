@@ -14,6 +14,7 @@ pub(crate) mod markdown_export;
 pub(crate) mod media_prepare;
 mod menus;
 mod open_workspaces;
+pub(crate) mod reader_fonts;
 pub(crate) mod reader_jobs;
 #[cfg(feature = "reader-measurements")]
 pub(crate) mod reader_measurement;
@@ -262,7 +263,9 @@ fn apply_appearance(appearance: glim_services::preferences::Appearance, cx: &mut
 }
 
 fn apply_workspace_surfaces(cx: &mut App) {
+    let font_family = reader_fonts::family(cx);
     gpui_kit::component::Theme::update(cx, |theme| {
+        theme.mono_font_family = font_family;
         let strength = if theme.is_dark() { 0.08 } else { 0.06 };
         theme.colors.sidebar = theme.background.blend(theme.foreground.opacity(strength));
         let is_dark = theme.is_dark();
@@ -420,6 +423,7 @@ fn run_workspace() -> Result<()> {
     });
     let word_wrap = glim_services::preferences::word_wrap();
     let appearance = glim_services::preferences::appearance();
+    let reader_font = glim_services::preferences::reader_font();
     let reading_modes = glim_services::preferences::ReadingModes::load();
     let git_preferences = glim_services::preferences::git_preferences();
     let telemetry_consent = glim_services::telemetry::Consent::load();
@@ -467,6 +471,7 @@ fn run_workspace() -> Result<()> {
         cx.set_global(LanguageSaveTask::default());
         cx.set_global(LanguagePreference(language));
         cx.set_global(AppearancePreference(appearance));
+        reader_fonts::init(reader_font.as_deref(), cx);
         apply_appearance(appearance, cx);
         cx.set_global(AppearanceSaveTask::default());
         cx.set_global(WorkspaceSaveTask::default());
@@ -486,6 +491,7 @@ fn run_workspace() -> Result<()> {
             let window_sessions = workspace_sessions::take_window_write(cx);
             let telemetry = telemetry::shutdown(cx);
             let recovery = recovery::shutdown(cx);
+            let font = reader_fonts::take_write(cx);
             let pending = cx.global_mut::<ExplorerSaveTask>().0.take();
             let workspace = cx.global_mut::<WorkspaceSaveTask>().0.take();
             let remote_connections = cx.global_mut::<remote::Connections>().write.take();
@@ -498,6 +504,9 @@ fn run_workspace() -> Result<()> {
                 }
                 if let Some(telemetry) = telemetry {
                     telemetry.await;
+                }
+                if let Some(font) = font {
+                    font.await;
                 }
                 if let Some(pending) = pending {
                     pending.await;

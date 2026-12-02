@@ -216,7 +216,7 @@ impl JsonView {
             .flex()
             .items_center()
             .h(ROW_HEIGHT)
-            .font_family("Menlo")
+            .font_family(theme.mono_font_family.clone())
             .hover(|row| row.bg(theme.list_hover))
             .pl_3()
             .pr_3()

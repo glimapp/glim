@@ -87,7 +87,7 @@ impl SourceReader {
             .update(cx, |map, cx| map.set_preview(false, cx));
         let content = gpui_kit::component::h_flex()
             .size_full()
-            .font_family("Menlo")
+            .font_family(cx.theme().mono_font_family.clone())
             .text_size(px(13.))
             .line_height(px(20.))
             .min_w_0()

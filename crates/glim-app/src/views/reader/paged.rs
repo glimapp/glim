@@ -375,7 +375,7 @@ impl Render for PagedReader {
                                     .h(px(22.))
                                     .px_3()
                                     .text_sm()
-                                    .font_family("Menlo")
+                                    .font_family(cx.theme().mono_font_family.clone())
                                     .whitespace_nowrap()
                                     .text_color(cx.theme().foreground)
                                     .child(v.page.text[v.page.rows[i].clone()].to_owned())

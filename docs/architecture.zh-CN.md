@@ -43,6 +43,8 @@ scripts/              打包、签名、更新清单与专项原生检查
 
 依赖单向：`glim-app → glim-services → glim-core`，app 也可直接依赖 core。固定 GPUI Kit、保留 Cargo.lock。阻塞文件工作走后台执行器；render 只组合缓存状态，不扫描目录或执行命令。视图持有实体、订阅和可取消任务句柄。
 
+`app/reader_fonts` 向 GPUI 注册随应用分发的字体，并提供设置页的选项。阅读器使用主题的等宽字体。服务层在 SQLite 中保存所选字体的 ID。添加字体时，在目录代码中登记稳定 ID，并将上游字体文件和许可证放入 [assets/fonts](../assets/fonts)。
+
 阅读器边界先通过普通模块建立：`reader/contract` 定义窄接口，`reader/construction` 负责装配，具体视图拥有自己的状态。OPML 与图结构视图通过 `ReaderHost` 接收翻译、数值动作记录和共享资源池，消费 core 纯数据。只有出现明确的独立版本、依赖隔离或跨产品复用需求时才拆 crate；扩展名数量不作为拆包依据。
 
 `minimap/geometry` 从编辑器共享 Rope 和注入的资源池计算行形状，不访问 UI 实体、服务或 I/O。首次构建顺序扫描文本块，后续更新定位变化行，并与旧绘制帧共享已准入的不可变存储块。`minimap` 拥有编辑器观察、导航和绘制；阅读器激活／隐藏负责重建／释放可选几何数据，不改变编辑状态。架构检查约束计算模块的依赖边界。

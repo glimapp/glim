@@ -139,6 +139,15 @@ pub fn word_wrap() -> bool {
 pub fn save_word_wrap(enabled: bool) -> Result<()> {
     set("word-wrap", &enabled.to_string())
 }
+
+pub fn reader_font() -> Option<String> {
+    get("reader-font").ok().flatten()
+}
+
+pub fn save_reader_font(id: &str) -> Result<()> {
+    set("reader-font", id)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Appearance {
     #[default]

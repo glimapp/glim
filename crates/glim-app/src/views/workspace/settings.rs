@@ -1,5 +1,6 @@
 use super::Workspace;
 use crate::app::actions::{CheckForUpdates, DefaultApplications, KeyboardShortcuts};
+use crate::app::reader_fonts;
 use glim_services::preferences::Appearance;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
@@ -21,6 +22,7 @@ const SHOW_TELEMETRY_CONTROLS: bool = false;
 enum PreferenceChoice {
     Theme(Appearance),
     Language(&'static str),
+    Font(&'static str),
 }
 
 fn preference_picker(
@@ -53,14 +55,15 @@ fn preference_picker(
             for (choice, label) in &options {
                 let choice = *choice;
                 menu = menu.item(
-                    PopupMenuItem::new(glim_services::locale::tr(label)).on_click(
-                        move |_, _, cx| match choice {
+                    PopupMenuItem::new(glim_services::locale::tr(label))
+                        .checked(*label == value)
+                        .on_click(move |_, _, cx| match choice {
                             PreferenceChoice::Theme(mode) => crate::app::set_appearance(mode, cx),
                             PreferenceChoice::Language(language) => {
                                 crate::app::change_language(language, cx)
                             }
-                        },
-                    ),
+                            PreferenceChoice::Font(id) => reader_fonts::select(id, cx),
+                        }),
                 );
             }
             menu
@@ -99,6 +102,15 @@ impl Workspace {
                 .map(|(code, name)| (PreferenceChoice::Language(code), name)),
         );
         let language = preference_picker("settings-language", "Language", label, options, cx);
+        let font = preference_picker(
+            "settings-font",
+            "Font",
+            reader_fonts::selected(cx).label,
+            reader_fonts::choices(cx)
+                .map(|choice| (PreferenceChoice::Font(choice.id), choice.label))
+                .collect(),
+            cx,
+        );
         let action_button = |id: &'static str, label: &'static str| {
             Button::new(id)
                 .small()
@@ -196,6 +208,8 @@ impl Workspace {
                         .child(
                             group()
                                 .child(row("Theme", "", theme))
+                                .child(divider())
+                                .child(row("Font", "For code and other monospaced text.", font))
                                 .child(divider())
                                 .child(row("Language", "", language)),
                         )
