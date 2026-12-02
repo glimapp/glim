@@ -10,7 +10,7 @@ pub(crate) struct FontChoice {
 
 static SYSTEM: FontChoice = FontChoice {
     id: "system",
-    label: "System",
+    label: "Follow System",
     faces: &[],
 };
 
