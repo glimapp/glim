@@ -1480,21 +1480,18 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
             }
         }
     }
-    func play(_ next: Int, autoplay: Bool = true) {
+    @discardableResult
+    func play(_ next: Int, autoplay: Bool = true) -> Bool {
         var next = next
         while urls.indices.contains(next), let error = mediaErrors[urls[next].path] {
             detailLabel.stringValue = error
             next += 1
         }
-        guard urls.indices.contains(next) else {
-            pendingPlayback = false
-            player.pause()
-            player.replaceCurrentItem(with: nil)
-            return
-        }
+        guard urls.indices.contains(next) else { return false }
         token = nil; index = next
         if matroskaFiles.contains(urls[index].path) && playbackFiles[urls[index].path] == nil {
-            prepareVideo(next, autoplay: autoplay); return
+            prepareVideo(next, autoplay: autoplay)
+            return true
         }
         mediaPreparation?.cancel(); mediaPreparation = nil; mediaGeneration += 1
         let playbackURL = playbackFiles[urls[index].path].map { URL(fileURLWithPath: $0) } ?? urls[index]
@@ -1514,6 +1511,7 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
         }
         pendingPlayback = autoplay
         resumePendingPlayback()
+        return true
     }
     func resumePendingPlayback() {
         if pendingPlayback && !host.isHidden {
@@ -1586,7 +1584,18 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
         else { player.pause() }
     }
     @objc func playbackFailed(_ note: Notification) { if let item = note.object as? AVPlayerItem { skipFailed(item) } }
-    @objc func finished(_ note: Notification) { if let item = note.object as? AVPlayerItem, item === player.currentItem { next() } }
+    @objc func finished(_ note: Notification) {
+        guard let item = note.object as? AVPlayerItem else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, !self.closed, item === self.player.currentItem else { return }
+            if self.play(self.index + 1) {
+                ReaderTelemetry.record(5, 5)
+            } else {
+                self.player.pause()
+                self.player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
+            }
+        }
+    }
     @objc func next() { ReaderTelemetry.record(pdf ? 2 : 5, 5); if pdf { pdfView.goToNextPage(nil) } else { play(index + 1) } }
     @objc func previous() { ReaderTelemetry.record(pdf ? 2 : 5, 6); if pdf { pdfView.goToPreviousPage(nil) } else { play(max(0, index - 1)) } }
     @objc func togglePlay() { ReaderTelemetry.record(5, 10, 0); if player.rate == 0 { player.play() } else { player.pause() } }
