@@ -2,9 +2,13 @@
 
 # Glim
 
-Glim is a free, open-source file viewer for Apple Silicon and Intel Macs. Open a folder, browse files in tabs, and make quick edits to UTF-8 text.
+Glim is a free, open-source file viewer for Apple Silicon and Intel Macs. Open a folder of AI-generated work and review the Markdown plan, JSON config, CSV export and SQLite records in one workspace. You can also make quick edits to UTF-8 text.
 
 [Download Glim](https://github.com/glimapp/glim/releases/latest) · [Website](https://glimapp.github.io/?utm_source=github&utm_medium=referral&utm_campaign=readme) · [Documentation](docs/README.md) · [简体中文](README.zh-CN.md)
+
+[![Play the 38-second Glim launch film with English captions](assets/branding/launch-film.jpg)](https://glimapp.github.io/?utm_source=github&utm_medium=referral&utm_campaign=launch_film#film)
+
+[Watch Glim in 38 seconds](https://glimapp.github.io/?utm_source=github&utm_medium=referral&utm_campaign=launch_film#film)
 
 ## 8 categories of file formats
 

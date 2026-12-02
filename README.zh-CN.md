@@ -2,9 +2,13 @@
 
 # Glim
 
-Glim 是免费开源的 Mac 文件查看器，支持 Apple Silicon 与 Intel Mac。打开文件夹后，可以用标签页浏览文件，也能简单修改 UTF-8 文本。
+Glim 是免费开源的 Mac 文件查看器，支持 Apple Silicon 和 Intel Mac。打开 AI 交付的项目文件夹，在同一窗口阅读 Markdown 计划、核对 JSON 配置、浏览 CSV 和 SQLite 数据，也能直接修改 UTF-8 文本。
 
 [下载 Glim](https://github.com/glimapp/glim/releases/latest) · [官网](https://glimapp.github.io/zh/?utm_source=github&utm_medium=referral&utm_campaign=readme) · [文档](docs/README.zh-CN.md) · [English](README.md)
+
+[![播放 Glim 宣传片，38 秒，英文字幕](assets/branding/launch-film.jpg)](https://glimapp.github.io/zh/?utm_source=github&utm_medium=referral&utm_campaign=launch_film#film)
+
+[用 38 秒看看 Glim](https://glimapp.github.io/zh/?utm_source=github&utm_medium=referral&utm_campaign=launch_film#film)
 
 ## 支持 8 大类文件格式
 
