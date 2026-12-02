@@ -378,6 +378,9 @@
       "@find",
       "@window"
     ],
+    "blender": [
+      "@window"
+    ],
     "opml": [
       "@find",
       "@window"
