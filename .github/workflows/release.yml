@@ -33,7 +33,7 @@ jobs:
       BOOTSTRAP: ${{ inputs.bootstrap }}
       GLIM_UPDATE_PUBLIC_KEY: ${{ vars.GLIM_UPDATE_PUBLIC_KEY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag }}
       - name: Validate stable or hotfix tag

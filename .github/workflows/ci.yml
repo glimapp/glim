@@ -39,7 +39,7 @@ jobs:
       GLIM_UPDATE_PUBLIC_KEY: ${{ vars.GLIM_UPDATE_PUBLIC_KEY }}
       GLIM_SPARKLE_DIR: ${{ github.workspace }}/target/sparkle/2.10.0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set build time once for compilation and packaging
         run: echo "GLIM_BUILD_TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S %z')" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@1.99.0
