@@ -373,6 +373,36 @@ mod editing_tests {
     }
 
     #[gpui_kit::test]
+    fn blank_markdown_opens_in_source(cx: &mut TestAppContext) {
+        let (_, view) = open(cx, |window, cx| {
+            for text in ["", " \t\r\n"] {
+                let reader = Reader::new(
+                    Document {
+                        path: std::env::temp_dir().join("blank.md"),
+                        kind: DocumentKind::Markdown,
+                        text: text.into(),
+                    },
+                    window,
+                    cx,
+                );
+                assert_eq!(reader.mode(), ReaderMode::Source);
+                assert!(reader.can_preview());
+                assert_eq!(reader.editor().unwrap().read(cx).value().as_ref(), text);
+            }
+            Reader::new(
+                Document {
+                    path: std::env::temp_dir().join("note.md"),
+                    kind: DocumentKind::Markdown,
+                    text: "# Heading\n".into(),
+                },
+                window,
+                cx,
+            )
+        });
+        assert_eq!(cx.update(|cx| view.read(cx).0.mode()), ReaderMode::Preview);
+    }
+
+    #[gpui_kit::test]
     fn markdown_preview_uses_unsaved_edits(cx: &mut TestAppContext) {
         let (handle, view) = open(cx, |window, cx| {
             let mut reader = Reader::new(

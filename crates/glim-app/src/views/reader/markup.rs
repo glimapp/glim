@@ -50,7 +50,8 @@ impl MarkupReader {
         } else {
             PreviewPreference::Markdown
         };
-        let preview = super::preview_enabled(kind, cx);
+        let blank_markdown = format == MarkupFormat::Markdown && text.trim().is_empty();
+        let preview = !blank_markdown && super::preview_enabled(kind, cx);
         let format_path = (format == MarkupFormat::Converted).then(|| path.to_path_buf());
         let projected = format_path
             .as_ref()
