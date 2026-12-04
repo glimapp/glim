@@ -60,9 +60,8 @@ impl ReadOnlyText {
         Self(editor_state(text, "plain", true, soft_wrap, window, cx))
     }
 
-    #[cfg(test)]
-    pub(super) fn value(&self, cx: &App) -> SharedString {
-        self.0.read(cx).value()
+    pub(super) fn value(&self, cx: &App) -> String {
+        self.0.read(cx).text().to_string()
     }
 }
 impl Render for ReadOnlyText {

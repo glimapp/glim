@@ -998,6 +998,7 @@
   "Columns": "Columns",
   "View SQL": "View SQL",
   "Copy SQL": "Copy SQL",
+  "Copy cell value": "Copy cell value",
   "SQL definition": "SQL definition",
   "No tables or views": "No tables or views",
   "No matching rows": "No matching rows",

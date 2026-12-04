@@ -998,6 +998,7 @@
   "Columns": "列",
   "View SQL": "查看 SQL",
   "Copy SQL": "复制 SQL",
+  "Copy cell value": "复制单元格内容",
   "SQL definition": "SQL 定义",
   "No tables or views": "没有表或视图",
   "No matching rows": "没有匹配的行",

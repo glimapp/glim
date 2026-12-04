@@ -743,7 +743,7 @@ impl SqliteReader {
                                 offset,
                                 state: DetailState::Ready {
                                     more,
-                                    content: editor.into(),
+                                    content: editor,
                                 },
                             })
                         });
@@ -831,7 +831,7 @@ impl super::surface::ReaderSurface for super::surface::SurfaceEntity<SqliteReade
 
 #[cfg(test)]
 mod tests {
-    use super::{Navigation, ReadOnlyText, Request, Scheduler, SqliteReader, limits};
+    use super::{Navigation, Request, Scheduler, SqliteReader, limits};
     use gpui_kit::{AnyWindowHandle, AppContext, Entity, TestAppContext, WindowOptions};
 
     fn settle(cx: &mut TestAppContext, reader: &Entity<SqliteReader>) {
@@ -981,11 +981,9 @@ mod tests {
                 .detail_content()
                 .expect("loaded detail")
                 .clone()
-                .downcast::<ReadOnlyText>()
-                .expect("read-only editor")
         });
         cx.update(|cx| {
-            assert_eq!(detail.read(cx).value(cx).as_ref(), "record 520");
+            assert_eq!(detail.read(cx).value(cx), "record 520");
             reader.update(cx, |reader, cx| {
                 reader.set_active(false, cx);
                 reader.set_active(true, cx);

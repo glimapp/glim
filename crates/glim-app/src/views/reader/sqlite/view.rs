@@ -1,4 +1,5 @@
 //! Retained SQLite presentation consumes prepared cells and emits query requests.
+use super::super::source::ReadOnlyText;
 use crate::views::reader::contract::ReaderHost;
 use glim_core::{resources::TextRows, table::SqlitePage};
 use gpui_kit::base::Selectable;
@@ -90,7 +91,10 @@ pub(super) struct Detail {
 }
 pub(super) enum DetailState {
     Loading,
-    Ready { content: AnyView, more: bool },
+    Ready {
+        content: Entity<ReadOnlyText>,
+        more: bool,
+    },
     Failed(String),
 }
 
@@ -214,6 +218,7 @@ pub(super) struct SqliteView {
     page_input: Entity<InputState>,
     error_details: bool,
     detail: Option<Detail>,
+    copy_feedback: Option<Task<()>>,
     resume_scroll: Option<(Point<Pixels>, Point<Pixels>)>,
     _subscriptions: Vec<Subscription>,
     grid_subscription: Option<Subscription>,
@@ -280,6 +285,7 @@ impl SqliteView {
             page_input,
             error_details: false,
             detail: None,
+            copy_feedback: None,
             resume_scroll: None,
             _subscriptions: subscriptions,
             grid_subscription: None,
@@ -355,16 +361,33 @@ impl SqliteView {
     }
     pub fn clear_detail(&mut self) {
         self.detail = None;
+        self.copy_feedback = None;
     }
     pub fn publish_detail(&mut self, detail: Detail) {
         self.detail = Some(detail);
+        self.copy_feedback = None;
     }
-    #[cfg(test)]
-    pub(super) fn detail_content(&self) -> Option<&AnyView> {
-        match &self.detail.as_ref()?.state {
-            DetailState::Ready { content, .. } => Some(content),
-            _ => None,
-        }
+    pub(super) fn detail_content(&self) -> Option<&Entity<ReadOnlyText>> {
+        let DetailState::Ready { content, .. } = &self.detail.as_ref()?.state else {
+            return None;
+        };
+        Some(content)
+    }
+    fn copy_detail(&mut self, cx: &mut Context<Self>) {
+        let Some(content) = self.detail_content() else {
+            return;
+        };
+        cx.emit(Request::Copy(content.read(cx).value(cx)));
+        self.copy_feedback = Some(cx.spawn(async |view, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(1200))
+                .await;
+            let _ = view.update(cx, |view, cx| {
+                view.copy_feedback = None;
+                cx.notify();
+            });
+        }));
+        cx.notify();
     }
     pub fn has_rows(&self, cx: &App) -> bool {
         !self.grid.read(cx).delegate().rows.is_empty()
@@ -902,6 +925,23 @@ impl Render for SqliteView {
                                         });
                                     },
                                 )),
+                            )
+                            .child(
+                                crate::views::icon_button(
+                                    "value-copy",
+                                    if self.copy_feedback.is_some() {
+                                        IconName::Check
+                                    } else {
+                                        IconName::Copy
+                                    },
+                                    tr(if offset > 0 || more {
+                                        "Copy page"
+                                    } else {
+                                        "Copy cell value"
+                                    }),
+                                )
+                                .disabled(self.detail_content().is_none())
+                                .on_click(cx.listener(|view, _, _, cx| view.copy_detail(cx))),
                             )
                             .child(
                                 crate::views::icon_button(
