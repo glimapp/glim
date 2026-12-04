@@ -4,6 +4,7 @@ use self::view::{
     Detail, DetailState, Navigation, Policy, Request, Schema, SchemaField, SqliteView, Status,
     TableEntry,
 };
+use super::source::ReadOnlyText;
 use crate::app::reader_jobs::{self, JobClass, Priority};
 use glim_core::table::SqlitePage;
 use glim_services::{
@@ -45,13 +46,6 @@ impl From<browser::Columns> for Schema {
     }
 }
 
-struct ValueEditor(super::source::SourceReader);
-impl Render for ValueEditor {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.0.render(cx)
-    }
-}
-
 pub(super) struct SqliteReader {
     path: PathBuf,
     active: bool,
@@ -70,7 +64,6 @@ pub(super) struct SqliteReader {
     refresh_task: Option<Task<()>>,
     debounce: Option<Task<()>>,
     detail_task: Option<Task<()>>,
-    detail: Option<Entity<ValueEditor>>,
     request_subscription: Option<Subscription>,
 }
 impl SqliteReader {
@@ -113,7 +106,6 @@ impl SqliteReader {
             refresh_task: None,
             debounce: None,
             detail_task: None,
-            detail: None,
             request_subscription: None,
         };
         reader.bind_window(window, cx);
@@ -136,7 +128,6 @@ impl SqliteReader {
     }
     fn clear_detail(&mut self, cx: &mut App) {
         self.detail_task = None;
-        self.detail = None;
         self.view.update(cx, |view, cx| {
             view.clear_detail();
             cx.notify();
@@ -475,14 +466,6 @@ impl SqliteReader {
             return;
         }
         self.active = active;
-        if let Some(detail) = &self.detail {
-            detail.update(cx, |editor, cx| {
-                editor
-                    .0
-                    .minimap
-                    .update(cx, |map, cx| map.set_active(active, cx))
-            });
-        }
         if !active {
             self.view
                 .update(cx, |view, cx| view.suspend(self.task.is_none(), cx));
@@ -723,7 +706,6 @@ impl SqliteReader {
         let Some(db) = self.database.clone() else {
             return;
         };
-        self.detail = None;
         self.view.update(cx, |view, cx| {
             view.publish_detail(Detail {
                 row,
@@ -753,17 +735,7 @@ impl SqliteReader {
                 view.detail_task = None;
                 match result {
                     Ok((text, more)) => {
-                        let editor = cx.new(|cx| {
-                            ValueEditor(super::source::SourceReader::new(
-                                &text,
-                                "text",
-                                true,
-                                ScrollHandle::new(),
-                                window,
-                                cx,
-                            ))
-                        });
-                        view.detail = Some(editor.clone());
+                        let editor = cx.new(|cx| ReadOnlyText::new(&text, true, window, cx));
                         view.view.update(cx, |table, _| {
                             table.publish_detail(Detail {
                                 row,
@@ -859,7 +831,7 @@ impl super::surface::ReaderSurface for super::surface::SurfaceEntity<SqliteReade
 
 #[cfg(test)]
 mod tests {
-    use super::{Navigation, Request, Scheduler, SqliteReader, limits};
+    use super::{Navigation, ReadOnlyText, Request, Scheduler, SqliteReader, limits};
     use gpui_kit::{AnyWindowHandle, AppContext, Entity, TestAppContext, WindowOptions};
 
     fn settle(cx: &mut TestAppContext, reader: &Entity<SqliteReader>) {
@@ -1001,17 +973,24 @@ mod tests {
             },
         );
         settle(cx, &reader);
-        let detail = cx.update(|cx| reader.read(cx).detail.clone().expect("loaded detail"));
+        let detail = cx.update(|cx| {
+            reader
+                .read(cx)
+                .view
+                .read(cx)
+                .detail_content()
+                .expect("loaded detail")
+                .clone()
+                .downcast::<ReadOnlyText>()
+                .expect("read-only editor")
+        });
         cx.update(|cx| {
-            assert_eq!(
-                detail.read(cx).0.edit.editor().read(cx).value().as_ref(),
-                "record 520"
-            );
+            assert_eq!(detail.read(cx).value(cx).as_ref(), "record 520");
             reader.update(cx, |reader, cx| {
                 reader.set_active(false, cx);
                 reader.set_active(true, cx);
                 assert_eq!(
-                    reader.detail.as_ref().unwrap().entity_id(),
+                    reader.view.read(cx).detail_content().unwrap().entity_id(),
                     detail.entity_id()
                 );
             });
@@ -1028,7 +1007,7 @@ mod tests {
         );
         emit(cx, &reader, Request::CloseDetail);
         settle(cx, &reader);
-        cx.update(|cx| assert!(reader.read(cx).detail.is_none()));
+        cx.update(|cx| assert!(reader.read(cx).view.read(cx).detail_content().is_none()));
         assert_eq!(std::fs::read(&path).unwrap(), original);
     }
 

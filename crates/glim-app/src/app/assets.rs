@@ -59,6 +59,7 @@ gpui_kit::assets::icon_assets!(
         TextAlignStart,
         List,
         ListTree,
+        Table,
         Workflow,
         Columns2,
         Rows2,

@@ -3,6 +3,7 @@ use crate::views::reader::contract::ReaderHost;
 use glim_core::{resources::TextRows, table::SqlitePage};
 use gpui_kit::base::Selectable;
 use gpui_kit::{
+    assets::IconName,
     component::{
         ActiveTheme, Disableable, Sizable,
         button::{Button, ButtonVariants},
@@ -254,6 +255,7 @@ impl SqliteView {
             cx.subscribe(&search, |_, input, event, cx| {
                 if matches!(event, InputEvent::Change) {
                     cx.emit(Request::SearchChanged(input.read(cx).value().to_string()));
+                    cx.notify();
                 }
             }),
             cx.subscribe(&page_input, |view, _, event, cx| {
@@ -356,6 +358,13 @@ impl SqliteView {
     }
     pub fn publish_detail(&mut self, detail: Detail) {
         self.detail = Some(detail);
+    }
+    #[cfg(test)]
+    pub(super) fn detail_content(&self) -> Option<&AnyView> {
+        match &self.detail.as_ref()?.state {
+            DetailState::Ready { content, .. } => Some(content),
+            _ => None,
+        }
     }
     pub fn has_rows(&self, cx: &App) -> bool {
         !self.grid.read(cx).delegate().rows.is_empty()
@@ -462,6 +471,7 @@ impl SqliteView {
     }
     fn filter_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let tr = self.host.translate;
+        let empty = self.search.read(cx).value().is_empty();
         let current = self.status.search_column.clone();
         let label = current.clone().unwrap_or_else(|| tr("All columns"));
         let owner = cx.entity().downgrade();
@@ -510,14 +520,23 @@ impl SqliteView {
             .child(
                 crate::views::icon_button(
                     "sqlite-clear-filter",
-                    gpui_kit::assets::IconName::X,
-                    tr("Clear filter"),
+                    IconName::X,
+                    tr(if empty {
+                        "Close filter"
+                    } else {
+                        "Clear filter"
+                    }),
                 )
-                .disabled(self.search.read(cx).value().is_empty())
                 .on_click(cx.listener(|view, _, window, cx| {
+                    if view.search.read(cx).value().is_empty() {
+                        view.show_filter(true, window, cx);
+                        return;
+                    }
                     view.search
                         .update(cx, |input, cx| input.set_value("", window, cx));
+                    view.search.read(cx).focus_handle(cx).focus(window, cx);
                     cx.emit(Request::SearchChanged(String::new()));
+                    cx.notify();
                 })),
             )
     }
@@ -542,29 +561,18 @@ impl SqliteView {
                     .border_color(cx.theme().border)
                     .child(div().flex_1().text_sm().child(tr("Columns")))
                     .child(
-                        Button::new("sqlite-show-definition")
-                            .small()
-                            .ghost()
-                            .label(tr("View SQL"))
-                            .on_click(cx.listener(move |_, _, window, cx| {
-                                super::super::source::show_text_dialog(
-                                    tr("SQL definition"),
-                                    definition.definition.clone(),
-                                    window,
-                                    cx,
-                                );
-                            })),
-                    )
-                    .child(
                         crate::views::icon_button(
-                            "sqlite-copy-definition",
-                            gpui_kit::assets::IconName::Copy,
-                            tr("Copy SQL"),
+                            "sqlite-show-definition",
+                            IconName::Code,
+                            tr("View SQL"),
                         )
-                        .on_click(cx.listener(|view, _, _, cx| {
-                            if let Some(schema) = &view.schema {
-                                cx.emit(Request::Copy(schema.definition.clone()));
-                            }
+                        .ghost()
+                        .on_click(cx.listener(move |_, _, window, cx| {
+                            super::super::source::show_sql_definition(
+                                definition.definition.clone(),
+                                window,
+                                cx,
+                            );
                         })),
                     ),
             )
@@ -651,11 +659,10 @@ impl SqliteView {
                     .small()
                     .ghost()
                     .w_full()
-                    .justify_start()
                     .px_3()
                     .rounded(px(0.))
                     .selected(relation.name == self.status.table)
-                    .label(name.clone())
+                    .child(div().w_full().text_left().truncate().child(name.clone()))
                     .tooltip(name.clone())
                     .accessibility_label(name.clone())
                     .on_click(cx.listener(move |_, _, _, cx| {
@@ -712,10 +719,11 @@ impl Render for SqliteView {
                 h_flex().h(px(34.)).flex_shrink_0().px_2().gap_1()
                     .border_b_1().border_color(cx.theme().border)
                     .child(div().flex_1().min_w_0().truncate().text_sm().child(self.status.table.clone()))
-                    .child(Button::new("sqlite-data").small().ghost().label(tr("Data")).selected(!show_structure)
+                    .child(crate::views::icon_button("sqlite-data", IconName::Table, tr("Data"))
+                        .ghost().selected(!show_structure)
                         .on_click(cx.listener(|view, _, _, cx| { view.show_schema = false; cx.notify(); })))
-                    .child(Button::new("sqlite-structure-tab").small().ghost().label(tr("Structure"))
-                        .selected(show_structure).disabled(!scheme_ready)
+                    .child(crate::views::icon_button("sqlite-structure-tab", IconName::ListTree, tr("Structure"))
+                        .ghost().selected(show_structure).disabled(!scheme_ready)
                         .on_click(cx.listener(|view, _, _, cx| { view.show_schema = true; cx.notify(); })))
                     .child(crate::views::icon_button("sqlite-filter", gpui_kit::assets::IconName::Search, tr("Filter rows…"))
                         .selected(has_filter || self.filter_open && !show_structure).disabled(!scheme_ready)

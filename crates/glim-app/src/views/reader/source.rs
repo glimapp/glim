@@ -1,15 +1,85 @@
 use super::super::minimap::Minimap;
 use crate::app::reader_jobs::{self, JobClass, Priority};
 use gpui_kit::{
+    assets::IconName,
     component::{
-        ActiveTheme, WindowExt,
+        ActiveTheme, WindowExt, h_flex,
         input::{Editor, EditorState, InputEvent},
+        v_flex,
     },
     *,
 };
 use std::rc::Rc;
 
-/// Shared basic editor surface for text/code and read-only value dialogs.
+fn editor_state(
+    text: &str,
+    language: &'static str,
+    readonly: bool,
+    soft_wrap: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<EditorState> {
+    cx.new(|cx| {
+        let mut state = EditorState::new(window, cx)
+            .language(language)
+            .auto_close(false)
+            .searchable(false)
+            .smart_indent(false)
+            .line_number(!readonly)
+            .folding(!readonly)
+            .soft_wrap(soft_wrap)
+            .scroll_beyond_last_line(Some(0));
+        if super::lexical::supports(language) {
+            state.set_highlighter_factory(
+                Rc::new(|name| Some(Box::new(super::lexical::Lexical::new(name)))),
+                cx,
+            );
+        }
+        state.set_value(text.to_owned(), window, cx);
+        state.set_readonly(readonly, cx);
+        state
+    })
+}
+
+fn editor_surface(state: &Entity<EditorState>, readonly: bool, cx: &App) -> Editor {
+    // Capture capabilities before the toolkit updates EditorState for its menu.
+    let capabilities = state.read(cx).context_menu_capabilities();
+    let editable = capabilities.is_editable();
+    let copyable = capabilities.is_copyable();
+    Editor::new(state)
+        .context_menu(move |menu, _, _| super::editor_menu(menu, editable, copyable))
+        .readonly(readonly)
+        .appearance(false)
+        .bordered(false)
+        .size_full()
+}
+
+pub(super) struct ReadOnlyText(Entity<EditorState>);
+impl ReadOnlyText {
+    pub(super) fn new(text: &str, soft_wrap: bool, window: &mut Window, cx: &mut App) -> Self {
+        Self(editor_state(text, "plain", true, soft_wrap, window, cx))
+    }
+
+    #[cfg(test)]
+    pub(super) fn value(&self, cx: &App) -> SharedString {
+        self.0.read(cx).value()
+    }
+}
+impl Render for ReadOnlyText {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .min_w_0()
+            .min_h_0()
+            .overflow_hidden()
+            .font_family(cx.theme().mono_font_family.clone())
+            .text_size(px(13.))
+            .line_height(px(20.))
+            .child(editor_surface(&self.0, true, cx))
+    }
+}
+
+/// Source editor with document navigation and a minimap.
 /// Native gutter, folding and scrollbars share the editor's layout frame.
 pub(super) struct SourceReader {
     pub edit: crate::app::edit_session::EditSession,
@@ -26,26 +96,7 @@ impl SourceReader {
         window: &mut Window,
         cx: &mut App,
     ) -> Self {
-        let state = cx.new(|cx| {
-            let mut state = EditorState::new(window, cx)
-                .language(language)
-                .auto_close(false)
-                .searchable(false)
-                .smart_indent(false)
-                .line_number(!readonly)
-                .folding(!readonly)
-                .soft_wrap(false)
-                .scroll_beyond_last_line(Some(0));
-            if super::lexical::supports(language) {
-                state.set_highlighter_factory(
-                    Rc::new(|name| Some(Box::new(super::lexical::Lexical::new(name)))),
-                    cx,
-                );
-            }
-            state.set_value(text.to_owned(), window, cx);
-            state.set_readonly(readonly, cx);
-            state
-        });
+        let state = editor_state(text, language, readonly, false, window, cx);
         let minimap = cx.new(|cx| Minimap::new(state.clone(), scroll, cx));
         let edit = crate::app::edit_session::EditSession::new(state.clone(), text, readonly, cx);
         let find = cx.new(|cx| {
@@ -78,14 +129,9 @@ impl SourceReader {
             .update(cx, |s, cx| s.set_scroll_offset(offset, cx));
     }
     pub fn render(&mut self, cx: &mut App) -> AnyElement {
-        // The toolkit invokes custom menus while updating EditorState. Capture
-        // capabilities during rendering instead of re-entering that entity.
-        let capabilities = self.edit.editor().read(cx).context_menu_capabilities();
-        let menu_editable = capabilities.is_editable();
-        let menu_copyable = capabilities.is_copyable();
         self.minimap
             .update(cx, |map, cx| map.set_preview(false, cx));
-        let content = gpui_kit::component::h_flex()
+        let content = h_flex()
             .size_full()
             .font_family(cx.theme().mono_font_family.clone())
             .text_size(px(13.))
@@ -103,16 +149,11 @@ impl SourceReader {
                     .min_w_0()
                     .h_full()
                     .overflow_hidden()
-                    .child(
-                        Editor::new(self.edit.editor())
-                            .context_menu(move |menu, _, _| {
-                                super::editor_menu(menu, menu_editable, menu_copyable)
-                            })
-                            .readonly(self.edit.is_readonly() || self.edit.is_locked())
-                            .appearance(false)
-                            .bordered(false)
-                            .size_full(),
-                    )
+                    .child(editor_surface(
+                        self.edit.editor(),
+                        self.edit.is_readonly() || self.edit.is_locked(),
+                        cx,
+                    ))
                     // Hide the duplicate vertical rail, not the horizontal scroll track.
                     .child(
                         div()
@@ -137,26 +178,46 @@ impl SourceReader {
 }
 
 struct TextDialog {
-    source: Option<SourceReader>,
-    page: Option<Entity<super::paged::PagedReader>>,
+    content: TextDialogContent,
     task: Option<Task<()>>,
-    error: Option<String>,
+    sql: Option<SharedString>,
+    copy_feedback: Option<Task<()>>,
+}
+enum TextDialogContent {
+    Source(SourceReader),
+    ReadOnly(Entity<ReadOnlyText>),
+    Paged(Entity<super::paged::PagedReader>),
+    Loading,
+    Failed(String),
 }
 impl TextDialog {
-    fn new(text: String, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(
+        text: String,
+        sql_definition: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let sql = sql_definition.then(|| SharedString::from(text.as_str()));
         if text.len() <= glim_services::limits::TEXT_LINE_BYTES && !text.contains('\0') {
-            return Self {
-                source: Some(SourceReader::new(
+            let content = if sql_definition {
+                TextDialogContent::ReadOnly(
+                    cx.new(|cx| ReadOnlyText::new(&text, false, window, cx)),
+                )
+            } else {
+                TextDialogContent::Source(SourceReader::new(
                     &text,
                     "plain",
                     true,
                     ScrollHandle::new(),
                     window,
                     cx,
-                )),
-                page: None,
+                ))
+            };
+            return Self {
+                content,
                 task: None,
-                error: None,
+                sql,
+                copy_feedback: None,
             };
         }
         let (cancel, guard) = glim_services::work::Cancellation::task();
@@ -172,39 +233,98 @@ impl TextDialog {
             let result = work.await;
             let _ = view.update(cx, |view, cx| {
                 view.task = None;
-                match result {
-                    Ok(page) => {
-                        view.page = Some(cx.new(|_| super::paged::PagedReader::text_only(page)))
-                    }
-                    Err(error) => view.error = Some(format!("{error:#}")),
-                }
+                view.content = match result {
+                    Ok(page) => TextDialogContent::Paged(
+                        cx.new(|_| super::paged::PagedReader::text_only(page)),
+                    ),
+                    Err(error) => TextDialogContent::Failed(format!("{error:#}")),
+                };
                 cx.notify();
             });
         });
         Self {
-            source: None,
-            page: None,
+            content: TextDialogContent::Loading,
             task: Some(task),
-            error: None,
+            sql,
+            copy_feedback: None,
         }
+    }
+
+    fn copy_sql(&mut self, sql: &SharedString, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(ClipboardItem::new_string(sql.to_string()));
+        self.copy_feedback = Some(cx.spawn(async |view, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(1200))
+                .await;
+            let _ = view.update(cx, |view, cx| {
+                view.copy_feedback = None;
+                cx.notify();
+            });
+        }));
+        cx.notify();
     }
 }
 impl Render for TextDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if let Some(source) = &mut self.source {
-            return source.render(cx);
-        }
-        if let Some(page) = &self.page {
-            return page.clone().into_any_element();
-        }
-        if let Some(error) = &self.error {
-            return div().p_3().child(error.clone()).into_any_element();
-        }
-        super::preview_loading(cx)
+        let body = match &mut self.content {
+            TextDialogContent::Source(source) => source.render(cx),
+            TextDialogContent::ReadOnly(editor) => editor.clone().into_any_element(),
+            TextDialogContent::Paged(page) => page.clone().into_any_element(),
+            TextDialogContent::Loading => super::preview_loading(cx),
+            TextDialogContent::Failed(error) => div().p_3().child(error.clone()).into_any_element(),
+        };
+        let Some(sql) = self.sql.clone() else {
+            return body;
+        };
+        let icon = if self.copy_feedback.is_some() {
+            IconName::Check
+        } else {
+            IconName::Copy
+        };
+        v_flex()
+            .size_full()
+            .min_h_0()
+            .child(div().w_full().flex_1().min_h_0().child(body))
+            .child(
+                h_flex()
+                    .w_full()
+                    .justify_end()
+                    .flex_shrink_0()
+                    .pt_2()
+                    .child(
+                        crate::views::icon_button(
+                            "sqlite-copy-definition",
+                            icon,
+                            glim_services::locale::tr("Copy SQL"),
+                        )
+                        .on_click(cx.listener(move |view, _, _, cx| view.copy_sql(&sql, cx))),
+                    ),
+            )
+            .into_any_element()
     }
 }
 pub(super) fn show_text_dialog(title: String, text: String, window: &mut Window, cx: &mut App) {
-    let content = cx.new(|cx| TextDialog::new(text, window, cx));
+    open_text_dialog(title, text, false, window, cx);
+}
+
+pub(super) fn show_sql_definition(text: String, window: &mut Window, cx: &mut App) {
+    open_text_dialog(
+        glim_services::locale::tr("SQL definition"),
+        text,
+        true,
+        window,
+        cx,
+    );
+}
+
+fn open_text_dialog(
+    title: String,
+    text: String,
+    sql_definition: bool,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let content = cx.new(|cx| TextDialog::new(text, sql_definition, window, cx));
     window.open_dialog(cx, move |dialog, _, _| {
         dialog
             .title(title.clone())
