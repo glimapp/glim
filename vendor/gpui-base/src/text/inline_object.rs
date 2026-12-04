@@ -313,15 +313,18 @@ impl Element for InlineObject {
                             |row| row.contains(&bounds.center()),
                         )
                     })
-                    || state.selection_points(cx).is_some_and(|(start, end)| {
-                        point_in_text_selection(
-                            self.selection_bounds.origin,
-                            self.selection_bounds.size.width,
-                            start,
-                            end,
-                            self.selection_bounds.size.height,
-                        )
-                    }))
+                    || state
+                        .selection_adapter
+                        .selection_points_for_inline(bounds, cx)
+                        .is_some_and(|(start, end)| {
+                            point_in_text_selection(
+                                self.selection_bounds.origin,
+                                self.selection_bounds.size.width,
+                                start,
+                                end,
+                                self.selection_bounds.size.height,
+                            )
+                        }))
         });
         if let Ok(mut value) = self.selected.lock() {
             *value = selected;

@@ -584,7 +584,10 @@ impl Inline {
             );
         }
 
-        let Some((selection_start, selection_end)) = text_view_state.selection_points(cx) else {
+        let Some((selection_start, selection_end)) = text_view_state
+            .selection_adapter
+            .selection_points_for_inline(*bounds, cx)
+        else {
             return (is_selectable, false, None);
         };
         let line_height = window.line_height();

@@ -1,4 +1,8 @@
-use std::{cell::RefCell, ops::RangeInclusive, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    ops::RangeInclusive,
+    rc::Rc,
+};
 
 use crate::{
     TextSelectionContentKey, TextSelectionCoverage, TextSelectionEndpoint, TextSelectionEvent,
@@ -86,6 +90,7 @@ pub(super) struct TextViewSelectionAdapter {
     /// clones. Inlines report it as they paint, through a read of the view's
     /// state: reporting it is not a change of the view.
     frame: Rc<RefCell<PaintedText>>,
+    selection_cell: Rc<Cell<Option<Bounds<Pixels>>>>,
     layout_revision: Option<usize>,
 }
 
@@ -197,6 +202,7 @@ impl TextViewSelectionAdapter {
         Self {
             selection,
             frame: Rc::default(),
+            selection_cell: Rc::default(),
             layout_revision: None,
         }
     }
@@ -213,6 +219,44 @@ impl TextViewSelectionAdapter {
 
     pub(super) fn begin_frame(&self) {
         *self.frame.borrow_mut() = PaintedText::default();
+    }
+
+    pub(super) fn begin_prepaint(&self) {
+        self.selection_cell.set(None);
+    }
+
+    /// Restrict a drag whose endpoints land in the same cell. A wrapped
+    /// cell shares its visual lines with text in neighboring columns.
+    pub(super) fn prepaint_table_row(
+        &self,
+        cells: impl Iterator<Item = Bounds<Pixels>>,
+        mask: Bounds<Pixels>,
+        cx: &App,
+    ) {
+        let Some((anchor, cursor)) = self.selection_points(cx) else {
+            return;
+        };
+        if let Some(cell) = cells
+            .map(|cell| cell.intersect(&mask))
+            .find(|cell| cell.contains(&anchor) && cell.contains(&cursor))
+        {
+            self.selection_cell.set(Some(cell));
+        }
+    }
+
+    pub(super) fn selection_points_for_inline(
+        &self,
+        bounds: Bounds<Pixels>,
+        cx: &App,
+    ) -> Option<(Point<Pixels>, Point<Pixels>)> {
+        if self
+            .selection_cell
+            .get()
+            .is_some_and(|cell| !cell.intersects(&bounds))
+        {
+            return None;
+        }
+        self.selection_points(cx)
     }
 
     /// Records one inline's painted selection ends. Inlines paint in document

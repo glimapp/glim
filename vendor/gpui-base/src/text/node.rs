@@ -466,6 +466,16 @@ impl BlockNode {
                                 _ => cell.children.selected_text(),
                             });
                         }
+                        let row_texts = if matches!(kind, BlockTextKind::Selected) {
+                            let Some(first) = row_texts.iter().position(|cell| !cell.is_empty())
+                            else {
+                                continue;
+                            };
+                            let last = row_texts.iter().rposition(|cell| !cell.is_empty()).unwrap();
+                            &row_texts[first..=last]
+                        } else {
+                            &row_texts[..]
+                        };
                         if !row_texts.is_empty() {
                             block_text.push_str(&row_texts.join(" "));
                             block_text.push('\n');
@@ -3815,6 +3825,7 @@ impl BlockNode {
         let mut cell_ordinal = 0;
         for (row_ix, row) in table.children.iter().enumerate() {
             let mut cells = Vec::with_capacity(col_count * 2);
+            let mut column_ends = Vec::with_capacity(col_count);
             for (ix, column) in columns.iter().enumerate() {
                 let is_last_col = ix + 1 == col_count;
                 let align = table.column_align(ix);
@@ -3857,6 +3868,7 @@ impl BlockNode {
                             .into_any_element(),
                     );
                 }
+                column_ends.push(cells.len());
             }
             rows.push(
                 div()
@@ -3880,6 +3892,28 @@ impl BlockNode {
                             .when_some(bottom_right, |this, radius| this.rounded_br(radius))
                     })
                     .children(cells)
+                    .on_children_prepainted(move |parts, window, cx| {
+                        let Some(view) = GlobalState::global(cx).text_view_state() else {
+                            return;
+                        };
+                        let state = view.read(cx);
+                        if !state.is_selectable() {
+                            return;
+                        }
+                        // The leading and trailing flex space belongs to the
+                        // column, including for centered and right-aligned text.
+                        let mut start = 0;
+                        let cells = column_ends.iter().map(|&end| {
+                            let cell = parts[start].union(&parts[end - 1]);
+                            start = end;
+                            cell
+                        });
+                        state.selection_adapter.prepaint_table_row(
+                            cells,
+                            window.content_mask().bounds,
+                            cx,
+                        );
+                    })
                     .into_any_element(),
             );
         }
