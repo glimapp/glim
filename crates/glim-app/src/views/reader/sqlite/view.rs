@@ -714,7 +714,6 @@ impl Render for SqliteView {
             .min_w_0()
             .min_h_0()
             .h_full()
-            .pb(px(48.))
             .when(!self.status.table.is_empty(), |main| main.child(
                 h_flex().h(px(34.)).flex_shrink_0().px_2().gap_1()
                     .border_b_1().border_color(cx.theme().border)
