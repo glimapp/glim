@@ -486,10 +486,10 @@ fn open_updates_window(cx: &mut App) {
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
             None,
-            size(px(740.), px(640.)),
+            size(px(740.), px(440.)),
             cx,
         ))),
-        window_min_size: Some(size(px(640.), px(320.))),
+        window_min_size: Some(size(px(640.), px(146.))),
         ..TitleBar::window_options()
     };
     match gpui_kit::open_window(options, cx, |window, cx| {

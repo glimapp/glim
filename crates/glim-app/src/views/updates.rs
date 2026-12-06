@@ -39,40 +39,10 @@ impl Updates {
             _ => "Retry the update. If it still fails, install the latest release manually.",
         }
     }
-    fn content_height(state: &UpdateState) -> f32 {
-        220. + if state.snapshot.phase == "error" {
-            72.
-        } else {
-            0.
-        } + if state.snapshot.notes.is_empty() {
-            0.
-        } else {
-            256.
-        } + if state.snapshot.phase == "downloading" {
-            40.
-        } else {
-            0.
-        } + if state.message.as_ref().is_some_and(|s| !s.is_empty())
-            || !state.snapshot.message.is_empty()
-        {
-            48.
-        } else {
-            0.
-        }
-    }
-
     pub fn new(state: Entity<UpdateState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
-        let subscription = cx.observe_in(&state, window, |_, state, window, cx| {
-            let height = Self::content_height(state.read(cx));
-            window.resize(size(window.viewport_size().width, px(height)));
-            cx.notify();
-        });
-        window.resize(size(
-            window.viewport_size().width,
-            px(Self::content_height(state.read(cx))),
-        ));
+        let subscription = cx.observe(&state, |_, _, cx| cx.notify());
         Self {
             focus,
             state,
@@ -112,10 +82,19 @@ impl Render for Updates {
                 "checking" | "downloading" | "extracting" | "installing"
             );
         v_flex().size_full().track_focus(&self.focus)
+            .on_children_prepainted(|bounds, window, cx| {
+                // The title bar and panel keep their natural height, even before the first resize.
+                let height = bounds.iter().map(|child| child.size.height).sum::<Pixels>().ceil();
+                if (window.viewport_size().height - height).abs() >= px(1.) {
+                    window.defer(cx, move |window, _| {
+                        window.resize(size(window.viewport_size().width, height));
+                    });
+                }
+            })
             .on_action(cx.listener(|_, _: &CloseWindow, window, cx| { if !updates::intercept_last_window_close(cx) { window.remove_window(); } }))
             .on_action(cx.listener(|_, _: &CloseWorkspace, window, cx| { if !updates::intercept_last_window_close(cx) { window.remove_window(); } }))
             .child(TitleBar::new().child(tr("Software Update")))
-            .child(v_flex().id("software-update-panel").flex_1().min_h_0().overflow_hidden().gap_4().p_5()
+            .child(v_flex().id("software-update-panel").w_full().flex_shrink_0().gap_4().p_5()
             .child(h_flex().gap_4().items_center()
                 .child(img("branding/glim-welcome.png").size(px(72.)).flex_shrink_0())
                 .child(v_flex().flex_1().min_w_0().gap_2()
@@ -149,14 +128,13 @@ impl Render for Updates {
                     .child(div().text_xs().text_color(cx.theme().muted_foreground)
                         .child(format!("{:.0}% · {:.1} / {:.1} MiB", progress * 100., snapshot.received as f64 / 1048576., snapshot.expected as f64 / 1048576.))))
             })
-            .child(h_flex().w_full().items_center().gap_3()
+            .when(snapshot.enabled, |v| v.child(h_flex().w_full().items_center().gap_3()
                 .child(h_flex().flex_1().min_w_0().gap_2().items_center()
-                    .when(snapshot.enabled, |v| v
-                        .child(div().flex_shrink_0().child(
-                            Switch::new("update-auto-download").small().checked(snapshot.mode == UpdateMode::Automatic)
-                                .disabled(working).accessibility_label(tr("Automatically download and install future updates"))
-                                .on_click(|enabled, _, cx| updates::command(if *enabled { "automatic" } else { "notify" }, cx))))
-                        .child(div().text_sm().min_w_0().whitespace_normal().child(tr("Automatically download and install future updates")))))
+                    .child(div().flex_shrink_0().child(
+                        Switch::new("update-auto-download").small().checked(snapshot.mode == UpdateMode::Automatic)
+                            .disabled(working).accessibility_label(tr("Automatically download and install future updates"))
+                            .on_click(|enabled, _, cx| updates::command(if *enabled { "automatic" } else { "notify" }, cx))))
+                    .child(div().text_sm().min_w_0().whitespace_normal().child(tr("Automatically download and install future updates"))))
                 .when(snapshot.phase == "available", |v| v.child(Button::new("update-skip").h(px(36.)).flex_shrink_0().rounded_full().label(tr("Skip This Version")).disabled(busy).on_click(|_, window, cx| {
                     updates::command("skip", cx); window.remove_window();
                 })))
@@ -170,7 +148,7 @@ impl Render for Updates {
                 .when(snapshot.can_install, |v| v.child(
                     Button::new("update-install").primary().h(px(36.)).flex_shrink_0().rounded_full().label(tr("Restart and Update")).disabled(busy).on_click(|_, _, cx| updates::install(cx))))
                 .when(snapshot.can_cancel && snapshot.phase != "available", |v| v.child(Button::new("update-cancel").h(px(36.)).flex_shrink_0().rounded_full().label(tr("Cancel This Update")).disabled(busy).on_click(|_, _, cx| updates::command("cancel", cx))))
-            )
+            ))
             )
     }
 }
