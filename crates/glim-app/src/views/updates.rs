@@ -1,7 +1,7 @@
 use crate::app::actions::{CloseWindow, CloseWorkspace};
 use crate::app::updates::{self, UpdateState};
 use glim_core::update::UpdateMode;
-use glim_services::locale::{code, tr};
+use glim_services::locale::tr;
 use gpui_kit::{
     base::TextView,
     component::{
@@ -105,12 +105,8 @@ impl Render for Updates {
                         } else { format!("Glim {}", snapshot.current_version) }))
                 )
                 .child(Button::new("update-download-manual").h(px(36.)).flex_shrink_0().rounded_full()
-                    .label(tr("Download from Website")).on_click(|_, _, cx| {
-                        cx.open_url(if code() == "zh-CN" {
-                            "https://glimapp.github.io/zh/#download"
-                        } else {
-                            "https://glimapp.github.io/#download"
-                        });
+                    .label(tr("Download Latest Version")).on_click(|_, _, cx| {
+                        cx.open_url("https://github.com/glimapp/glim/releases/latest");
                     }))
             )
             .when(!message.is_empty(), |v| v.child(div().text_sm().whitespace_normal().text_color(cx.theme().muted_foreground).child(tr(&message))))
