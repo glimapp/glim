@@ -1,7 +1,7 @@
 use crate::app::actions::{CloseWindow, CloseWorkspace};
 use crate::app::updates::{self, UpdateState};
 use glim_core::update::UpdateMode;
-use glim_services::locale::tr;
+use glim_services::locale::{code, tr};
 use gpui_kit::{
     base::TextView,
     component::{
@@ -40,19 +40,15 @@ impl Updates {
         }
     }
     fn content_height(state: &UpdateState) -> f32 {
-        270. + if state.snapshot.phase == "error" {
+        220. + if state.snapshot.phase == "error" {
             72.
         } else {
             0.
         } + if state.snapshot.notes.is_empty() {
             0.
         } else {
-            240.
+            256.
         } + if state.snapshot.phase == "downloading" {
-            40.
-        } else {
-            0.
-        } + if state.snapshot.install_on_quit {
             40.
         } else {
             0.
@@ -129,6 +125,14 @@ impl Render for Updates {
                             format!("{} {} · {} {}", tr("Available version"), snapshot.version, tr("Current version"), snapshot.current_version)
                         } else { format!("Glim {}", snapshot.current_version) }))
                 )
+                .child(Button::new("update-download-manual").h(px(36.)).flex_shrink_0().rounded_full()
+                    .label(tr("Download from Website")).on_click(|_, _, cx| {
+                        cx.open_url(if code() == "zh-CN" {
+                            "https://glimapp.github.io/zh/#download"
+                        } else {
+                            "https://glimapp.github.io/#download"
+                        });
+                    }))
             )
             .when(!message.is_empty(), |v| v.child(div().text_sm().whitespace_normal().text_color(cx.theme().muted_foreground).child(tr(&message))))
             .when(snapshot.phase == "error", |v| v.child(div().text_sm().whitespace_normal().child(tr(Self::recovery_hint(&snapshot)))))
@@ -145,31 +149,28 @@ impl Render for Updates {
                     .child(div().text_xs().text_color(cx.theme().muted_foreground)
                         .child(format!("{:.0}% · {:.1} / {:.1} MiB", progress * 100., snapshot.received as f64 / 1048576., snapshot.expected as f64 / 1048576.))))
             })
-            .when(snapshot.enabled, |v| v.child(h_flex().gap_2().items_center()
-                .child(Switch::new("update-auto-download").small().checked(snapshot.mode == UpdateMode::Automatic)
-                    .disabled(working).accessibility_label(tr("Automatically download and install future updates"))
-                    .on_click(|enabled, _, cx| updates::command(if *enabled { "automatic" } else { "notify" }, cx)))
-                .child(div().text_sm().whitespace_normal().child(tr("Automatically download and install future updates")))))
-            .child(h_flex().w_full().gap_3().pt_2()
+            .child(h_flex().w_full().items_center().gap_3()
+                .child(h_flex().flex_1().min_w_0().gap_2().items_center()
+                    .when(snapshot.enabled, |v| v
+                        .child(div().flex_shrink_0().child(
+                            Switch::new("update-auto-download").small().checked(snapshot.mode == UpdateMode::Automatic)
+                                .disabled(working).accessibility_label(tr("Automatically download and install future updates"))
+                                .on_click(|enabled, _, cx| updates::command(if *enabled { "automatic" } else { "notify" }, cx))))
+                        .child(div().text_sm().min_w_0().whitespace_normal().child(tr("Automatically download and install future updates")))))
                 .when(snapshot.phase == "available", |v| v.child(Button::new("update-skip").h(px(36.)).flex_shrink_0().rounded_full().label(tr("Skip This Version")).disabled(busy).on_click(|_, window, cx| {
                     updates::command("skip", cx); window.remove_window();
                 })))
-                .child(div().flex_1())
                 .when(snapshot.phase == "available", |v| v.child(Button::new("update-later").h(px(36.)).flex_shrink_0().rounded_full().label(tr("Remind Me Later")).disabled(busy).on_click(|_, window, cx| {
                     updates::command("later", cx); window.remove_window();
                 })))
                 .when(snapshot.enabled && !snapshot.can_download && !snapshot.can_install && !working, |v| v.child(Button::new("update-check").primary().h(px(36.)).flex_shrink_0().rounded_full().label(tr(if snapshot.phase == "error" { "Retry Update" } else { "Check for Updates…" })).disabled(!snapshot.can_check)
                     .on_click(|_, _, cx| updates::command("check", cx))))
-                .when(!snapshot.enabled || snapshot.phase == "error", |v| v.child(Button::new("update-download-manual").primary().h(px(36.)).flex_shrink_0().rounded_full().label(tr("Download Latest Version")).on_click(|_, _, cx| cx.open_url("https://github.com/glimapp/glim/releases/latest"))))
                 .when(snapshot.can_download, |v| v.child(Button::new("update-download").primary().h(px(36.)).flex_shrink_0().rounded_full().label(tr("Download Update")).disabled(busy)
                     .on_click(|_, _, cx| updates::command("download", cx))))
-                .when(snapshot.can_install, |v| v
-                    .child(Button::new("update-install").primary().h(px(36.)).flex_shrink_0().rounded_full().label(tr("Restart and Update")).disabled(busy).on_click(|_, _, cx| updates::install(cx)))
-                    .child(Button::new("update-on-quit").h(px(36.)).flex_shrink_0().rounded_full().label(tr("Install on Quit")).disabled(busy).on_click(|_, _, cx| updates::command("install-on-quit", cx))))
+                .when(snapshot.can_install, |v| v.child(
+                    Button::new("update-install").primary().h(px(36.)).flex_shrink_0().rounded_full().label(tr("Restart and Update")).disabled(busy).on_click(|_, _, cx| updates::install(cx))))
                 .when(snapshot.can_cancel && snapshot.phase != "available", |v| v.child(Button::new("update-cancel").h(px(36.)).flex_shrink_0().rounded_full().label(tr("Cancel This Update")).disabled(busy).on_click(|_, _, cx| updates::command("cancel", cx))))
-
             )
-            .when(snapshot.install_on_quit, |v| v.child(div().text_sm().child(tr("This update will install when Glim quits. Cancel this update to keep the current version."))))
             )
     }
 }

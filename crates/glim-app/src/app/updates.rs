@@ -210,12 +210,26 @@ impl UpdateState {
             return;
         }
         let windows = super::OpenWorkspaces::windows(cx);
-        for (view, _) in &windows {
+        for (view, handle) in &windows {
             if let Some(view) = view.upgrade()
                 && let Some(reason) = view.read(cx).update_activity(cx).blocker()
             {
-                self.message = Some(glim_services::locale::tr(reason));
+                self.message = None;
                 self.command("approval-denied");
+                let handle = *handle;
+                cx.defer(move |cx| {
+                    use glim_services::locale::tr;
+                    let _ = handle.update(cx, |_, window, cx| {
+                        window.activate_window();
+                        drop(window.prompt(
+                            PromptLevel::Warning,
+                            &tr("Update could not complete"),
+                            Some(&tr(reason)),
+                            &[tr("OK").as_str()],
+                            cx,
+                        ));
+                    });
+                });
                 cx.notify();
                 return;
             }
@@ -594,7 +608,8 @@ pub(crate) fn prepare_quit(cx: &mut App) -> bool {
     }
     if let Some(state) = state(cx) {
         state.update(cx, |s, cx| s.prepare_exit(false, cx));
-        if !state.read(cx).exiting {
+        let state = state.read(cx);
+        if !state.exiting && state.message.is_some() {
             show_from_menu_without_check(cx);
         }
     }
@@ -749,7 +764,7 @@ mod tests {
             state.update(cx, |s, cx| s.prepare_exit(true, cx));
             assert!(!state.read(cx).exiting);
             assert!(state.read(cx).exit_task.is_none());
-            assert!(state.read(cx).message.is_some());
+            assert!(state.read(cx).message.is_none());
             assert!(view.read(cx).has_unsaved());
             assert!(!busy(cx));
         });
