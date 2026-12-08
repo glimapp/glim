@@ -19,13 +19,6 @@ use std::{
     time::Duration,
 };
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum SearchScope {
-    All,
-    Paths,
-    Content,
-}
-
 pub(super) enum SearchResult {
     File(PathBuf),
     Content(Match),
@@ -330,17 +323,12 @@ impl Workspace {
                 && self.search_error.is_none())
     }
 
-    fn search_status(&self, cx: &App) -> Option<String> {
+    fn search_status(&self) -> Option<String> {
         if self.search_content_loading {
             return Some(tr("Searching file contents…"));
         }
         if self.search_content_error.is_some() {
             return Some(tr("Content search is incomplete"));
-        }
-        if self.search_scope == SearchScope::Content
-            && !self.search.read(cx).value().trim().is_empty()
-        {
-            return Some(tr("Case-sensitive · Text files"));
         }
         if self.search_indexing {
             Some(self.search_indexed_files.map_or_else(
@@ -372,7 +360,7 @@ impl Workspace {
         let painted_bounds = hint_bounds.clone();
         let scanning = self.search_is_scanning() || self.search_pending();
         let mut label = format!("{} · ⌘K", tr("Search workspace files"));
-        if let Some(status) = self.search_status(cx) {
+        if let Some(status) = self.search_status() {
             label.push('\n');
             label.push_str(&status);
         }
@@ -769,7 +757,6 @@ impl Workspace {
                 .accessibility_label(label)
                 .ghost()
         };
-        let path_scope = self.search_scope != SearchScope::Content;
         let pending = self.search_pending();
         let more = self.search_more || self.search_content_more;
         let owner = cx.entity().downgrade();
@@ -818,18 +805,17 @@ impl Workspace {
                     ),
             );
         } else if rows.is_empty() {
-            let message =
-                if self.search_loading || (path_scope && self.search_indexing && !empty_query) {
-                    "Searching files…"
-                } else if self.search_content_loading {
-                    "Searching file contents…"
-                } else if path_scope && self.search_index_error.is_some() && !empty_query {
-                    "No matches in cached files. Indexing will retry automatically."
-                } else if empty_query {
-                    "No recently opened files"
-                } else {
-                    "No matching files"
-                };
+            let message = if self.search_loading || (self.search_indexing && !empty_query) {
+                "Searching files…"
+            } else if self.search_content_loading {
+                "Searching file contents…"
+            } else if self.search_index_error.is_some() && !empty_query {
+                "No matches in cached files. Indexing will retry automatically."
+            } else if empty_query {
+                "No recently opened files"
+            } else {
+                "No matching files"
+            };
             list = list.child(
                 v_flex()
                     .p_3()
@@ -980,40 +966,6 @@ impl Workspace {
                                 ),
                             ),
                     )
-                    .child(
-                        h_flex()
-                            .id("workspace-search-scope")
-                            .flex_shrink_0()
-                            .px_3()
-                            .py_1()
-                            .gap_1()
-                            .border_b_1()
-                            .border_color(cx.theme().border)
-                            .children(
-                                [
-                                    (SearchScope::All, "All results"),
-                                    (SearchScope::Paths, "File paths"),
-                                    (SearchScope::Content, "File contents"),
-                                ]
-                                .into_iter()
-                                .enumerate()
-                                .map(|(index, (scope, label))| {
-                                    Button::new(("search-scope", index))
-                                        .small()
-                                        .ghost()
-                                        .selected(self.search_scope == scope)
-                                        .label(tr(label))
-                                        .on_click(cx.listener(move |view, _, window, cx| {
-                                            if view.search_scope != scope {
-                                                view.search_scope = scope;
-                                                view.search_files(window, cx);
-                                            }
-                                            view.search
-                                                .update(cx, |input, cx| input.focus(window, cx));
-                                        }))
-                                }),
-                            ),
-                    )
                     .child(list)
                     .child(
                         h_flex()
@@ -1031,7 +983,7 @@ impl Workspace {
                                     .min_w_0()
                                     .truncate()
                                     .child(
-                                        self.search_status(cx).unwrap_or_else(|| {
+                                        self.search_status().unwrap_or_else(|| {
                                             tr("↑↓ Select · ↵ Open · Esc Close")
                                         }),
                                     ),

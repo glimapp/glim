@@ -146,12 +146,7 @@ impl Workspace {
             cx.notify();
             return;
         }
-        if self.search_scope != super::search::SearchScope::Paths {
-            self.load_content_search(query.clone(), debounce, window, cx);
-        }
-        if self.search_scope == super::search::SearchScope::Content {
-            return;
-        }
+        self.load_content_search(query.clone(), debounce, window, cx);
         self.search_loading = true;
         let roots = self.roots.clone();
         let remote = self.remote.clone();
