@@ -1045,9 +1045,26 @@ impl Explorer {
         let label_view = cx.entity().downgrade();
         let hint_bounds = std::rc::Rc::new(std::cell::Cell::new(Bounds::default()));
         let painted_hint_bounds = hint_bounds.clone();
-        let show_hint = rename.is_none() && self.clipped_labels.contains(&label_key);
-        let tooltip_name = name.clone();
+        let is_symlink = row.entry.is_symlink;
+        let show_hint =
+            rename.is_none() && (is_symlink || self.clipped_labels.contains(&label_key));
+        let tooltip_name = if is_symlink {
+            format!("{name} · {}", glim_services::locale::tr("Symbolic link"))
+        } else {
+            name.clone()
+        };
         let tooltip_path = row.entry.path.display().to_string();
+        let entry_kind = if !row.entry.is_dir {
+            "File"
+        } else if self.tasks.contains_key(&row.entry.path) {
+            "Loading folder"
+        } else if expanded {
+            "Expanded folder"
+        } else {
+            "Collapsed folder"
+        };
+        let accessibility_label =
+            format!("{}  {tooltip_name}", glim_services::locale::tr(entry_kind));
         let row_path = row.entry.path.clone();
         let right_click_path = row_path.clone();
         let menu_path = row.entry.path.clone();
@@ -1249,18 +1266,7 @@ impl Explorer {
                     )
                     .text_size(px(12.))
                     .focus_ring(false)
-                    .accessibility_label(format!(
-                        "{}  {name}",
-                        glim_services::locale::tr(if !row.entry.is_dir {
-                            "File"
-                        } else if self.tasks.contains_key(&row.entry.path) {
-                            "Loading folder"
-                        } else if expanded {
-                            "Expanded folder"
-                        } else {
-                            "Collapsed folder"
-                        })
-                    ))
+                    .accessibility_label(accessibility_label)
                     .child(
                         div().w_full().text_left().truncate().child(
                             gpui_kit::component::h_flex()
@@ -1321,6 +1327,7 @@ impl Explorer {
                                         }))
                                         .relative()
                                         .flex_1()
+                                        .when(is_symlink, |label| label.flex_initial())
                                         .min_w_0()
                                         .truncate()
                                         .child(name)
@@ -1370,7 +1377,15 @@ impl Explorer {
                                             .size_full(),
                                         )
                                         .test_support(),
-                                ),
+                                )
+                                .when(is_symlink, |label| {
+                                    label.child(
+                                        Icon::new(gpui_kit::assets::IconName::Link2)
+                                            .size(px(12.))
+                                            .flex_shrink_0()
+                                            .text_color(cx.theme().muted_foreground),
+                                    )
+                                }),
                         ),
                     )
                     .flex_1()

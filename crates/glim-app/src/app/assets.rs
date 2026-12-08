@@ -25,6 +25,7 @@ gpui_kit::assets::icon_assets!(
         ArrowRight,
         Download,
         ExternalLink,
+        Link2,
         Hourglass,
         X,
         House,
