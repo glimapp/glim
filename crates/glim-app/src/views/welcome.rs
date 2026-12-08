@@ -1,4 +1,4 @@
-use crate::app::actions::{NewFile, OpenFile, OpenFolder};
+use crate::app::actions::{NewFile, OpenFile};
 use gpui_kit::{
     assets::IconName,
     component::{
@@ -175,9 +175,11 @@ pub fn welcome(
                             .rounded_bl(px(10.))
                             .border_0()
                             .bg(gpui_kit::transparent_black())
-                            .on_click(|_, window, cx| {
-                                window.dispatch_action(Box::new(OpenFolder), cx)
-                            }),
+                            .on_click(cx.listener(
+                                |workspace, _, window, cx| {
+                                    workspace.choose_path(true, window, cx);
+                                },
+                            )),
                         )
                         .child(
                             div()
@@ -210,10 +212,13 @@ pub fn welcome(
                                     "Choose Workspace Location",
                                 ))
                                 .dropdown_menu(move |mut menu, _, _| {
+                                    let owner = location_owner.clone();
                                     menu = menu.item(
                                         PopupMenuItem::new(glim_services::locale::tr("This Mac…"))
-                                            .on_click(|_, window, cx| {
-                                                window.dispatch_action(Box::new(OpenFolder), cx)
+                                            .on_click(move |_, window, cx| {
+                                                let _ = owner.update(cx, |workspace, cx| {
+                                                    workspace.choose_path(true, window, cx);
+                                                });
                                             }),
                                     );
                                     if !locations.is_empty() {

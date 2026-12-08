@@ -209,11 +209,11 @@ impl Workspace {
             && self.remote.is_none()
             && self.remote_restore.is_none()
         {
-            self.show_home(cx);
+            self.show_home(window, cx);
         } else {
             self.page = Page::Document;
+            window.focus(&self.focus, cx);
         }
-        window.focus(&self.focus, cx);
         self.reveal_active_file(cx);
         let workspace = cx.entity().downgrade();
         // Session restoration reads the window host after its selection update ends.

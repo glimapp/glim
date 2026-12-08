@@ -125,7 +125,7 @@ impl WorkspaceWindow {
         let home = view.read(cx).is_home();
         self.select(&id, window, cx);
         if home {
-            view.update(cx, |view, cx| view.show_home(cx));
+            view.update(cx, |view, cx| view.show_home(window, cx));
         }
     }
 

@@ -409,9 +409,8 @@ impl Render for Workspace {
             .child(
                 div()
                     .pr_2()
-                    .child(start.on_click(cx.listener(|view, _, _, cx| {
-                        view.show_home(cx);
-                        cx.notify();
+                    .child(start.on_click(cx.listener(|view, _, window, cx| {
+                        view.show_home(window, cx);
                     }))),
             )
             .child(self.workspace_navigation(&outline, cx))
@@ -665,9 +664,8 @@ impl Render for Workspace {
                                     )
                                     .tooltip(glim_services::locale::tr("Start"))
                                     .accessibility_label(glim_services::locale::tr("Start"))
-                                    .on_click(cx.listener(|view, _, _, cx| {
-                                        view.show_home(cx);
-                                        cx.notify();
+                                    .on_click(cx.listener(|view, _, window, cx| {
+                                        view.show_home(window, cx);
                                     })),
                             )
                             .child(self.collapsed_workspace_navigation(&outline, cx)),

@@ -707,16 +707,24 @@ impl Workspace {
         }));
     }
 
-    pub(super) fn choose_path(
+    pub(in crate::views) fn choose_path(
         &mut self,
         folder: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.picking || crate::app::updates::busy(cx) {
+        let kind = if folder { "workspace" } else { "file" };
+        if self.picking {
+            log::info!("open picker skipped kind={kind} reason=picker_busy");
+            return;
+        }
+        if crate::app::updates::busy(cx) {
+            log::info!("open picker skipped kind={kind} reason=update_busy");
             return;
         }
         self.picking = true;
+        let started = std::time::Instant::now();
+        log::info!("open picker requested kind={kind}");
         let selection = cx.prompt_for_paths(PathPromptOptions {
             files: !folder,
             directories: folder,
@@ -725,6 +733,24 @@ impl Workspace {
         });
         self.picker_task = Some(cx.spawn_in(window, async move |view, cx| {
             let result = selection.await;
+            let elapsed_ms = started.elapsed().as_millis();
+            match &result {
+                Ok(Ok(Some(paths))) => {
+                    let count = paths.len();
+                    log::info!(
+                        "open picker completed kind={kind} count={count} elapsed_ms={elapsed_ms}"
+                    );
+                }
+                Ok(Ok(None)) => {
+                    log::info!("open picker canceled kind={kind} elapsed_ms={elapsed_ms}")
+                }
+                Ok(Err(error)) => {
+                    log::warn!("open picker failed kind={kind} elapsed_ms={elapsed_ms}: {error}")
+                }
+                Err(error) => log::warn!(
+                    "open picker callback lost kind={kind} elapsed_ms={elapsed_ms}: {error}"
+                ),
+            }
             let _ = view.update_in(cx, |view, window, cx| {
                 view.picking = false;
                 match result {
