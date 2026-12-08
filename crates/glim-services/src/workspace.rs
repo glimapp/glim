@@ -154,8 +154,9 @@ pub fn search_page(
     cancel: &crate::work::Cancellation,
 ) -> Result<SearchPage> {
     let query = query.trim().to_lowercase();
+    let terms: Vec<_> = query.split_whitespace().collect();
     let mut paths = Vec::new();
-    if query.is_empty() {
+    if terms.is_empty() {
         return Ok(SearchPage { paths, more: false });
     }
     let roots = search_roots(roots);
@@ -173,13 +174,12 @@ pub fn search_page(
                 continue;
             }
             let path = entry.into_path();
-            if !path
+            let relative = path
                 .strip_prefix(&root)
                 .unwrap_or(&path)
                 .to_string_lossy()
-                .to_lowercase()
-                .contains(&query)
-            {
+                .to_lowercase();
+            if !terms.iter().all(|term| relative.contains(term)) {
                 continue;
             }
             if skipped < offset {
@@ -307,6 +307,44 @@ mod tests {
                 expected[2].clone()
             ]
         );
+        Ok(())
+    }
+
+    #[test]
+    fn workspace_search_matches_all_terms_in_any_order() -> Result<()> {
+        let workspace = tempfile::tempdir()?;
+        let root = workspace.path();
+        let matching = root.join("Arche/notes-SSH.txt");
+        fs::create_dir(root.join("Arche"))?;
+        fs::write(
+            &matching,
+            "intro\nssh via arche\narche only\nssh only\narche and ssh\n",
+        )?;
+        fs::write(root.join("ssh-only.txt"), "ssh\n")?;
+        let cancel = crate::work::Cancellation::default();
+        for query in ["ssh arche", "arche  ssh", "ssh arche ssh"] {
+            assert_eq!(search_files(root, query), [matching.clone()]);
+            let page = crate::content_search::search(&[root.to_path_buf()], query, 0, &cancel)?;
+            let hits: Vec<_> = page
+                .matches
+                .iter()
+                .map(|hit| {
+                    (
+                        hit.path.as_path(),
+                        hit.line,
+                        hit.offset,
+                        hit.snippet.as_str(),
+                    )
+                })
+                .collect();
+            assert_eq!(
+                hits,
+                [
+                    (matching.as_path(), 2, 6, "ssh via arche"),
+                    (matching.as_path(), 5, 40, "arche and ssh"),
+                ]
+            );
+        }
         Ok(())
     }
 

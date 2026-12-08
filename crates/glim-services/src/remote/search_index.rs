@@ -118,13 +118,18 @@ impl Session {
         if revision == Some(current) {
             return Ok(None);
         }
+        let folded = query.to_lowercase();
+        let terms: Vec<_> = folded.split_whitespace().collect();
+        let terms = serde_json::to_string(&terms)?;
         let mut statement = tx.prepare(
-            "SELECT path FROM files WHERE instr(folded,?1)>0 ORDER BY path LIMIT ?2 OFFSET ?3",
+            "SELECT path FROM files
+             WHERE NOT EXISTS(SELECT 1 FROM json_each(?1) WHERE instr(folded,value)=0)
+             ORDER BY path LIMIT ?2 OFFSET ?3",
         )?;
         let mut paths = statement
             .query_map(
                 (
-                    query.trim().to_lowercase(),
+                    terms,
                     limits::WORKSPACE_SEARCH_RESULTS as i64 + 1,
                     i64::try_from(offset)?,
                 ),

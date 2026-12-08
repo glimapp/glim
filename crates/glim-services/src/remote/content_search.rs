@@ -1,6 +1,6 @@
 use super::{Session, search_index::ScanProcess, sftp::Sftp};
 use crate::{
-    content_search::{self, Collector, Match, Page, Scanner},
+    content_search::{self, Collector, Match, Page, Query, Scanner},
     limits,
     work::Cancellation,
     workspace::search_roots,
@@ -22,12 +22,12 @@ impl Session {
         offset: usize,
         cancel: &Cancellation,
     ) -> Result<Page> {
-        let query = query.trim();
+        let query = Query::new(query);
         if query.is_empty() {
             return Ok(Page::default());
         }
         let roots = search_roots(roots);
-        if let Some(page) = shell_search(self, &roots, query, offset, cancel)? {
+        if let Some(page) = shell_search(self, &roots, &query, offset, cancel)? {
             return Ok(page);
         }
         // A restricted or password-only SSH shell can still use the existing SFTP protocol.
@@ -46,7 +46,7 @@ impl Session {
                 if !content_search::text_candidate(path) {
                     continue;
                 }
-                let mut scanner = Scanner::new(path, query);
+                let mut scanner = Scanner::new(path, &query);
                 let result = transport
                     .read_chunks(path, cancel, |bytes| Ok(scanner.feed(bytes, &mut output)));
                 match result {
@@ -85,18 +85,30 @@ impl Session {
 fn shell_search(
     session: &Session,
     roots: &[PathBuf],
-    query: &str,
+    query: &Query<'_>,
     offset: usize,
     cancel: &Cancellation,
 ) -> Result<Option<Page>> {
-    let mut script = b"command -v rg >/dev/null 2>&1 || exit 127; printf 'GLIM_CONTENT_V1\\000'; exec rg --no-config --fixed-strings --case-sensitive --hidden --no-ignore --no-follow --no-messages --line-number --byte-offset --with-filename --null --no-heading --color never --line-buffered --sort path --encoding none --glob '!.git' --glob '!**/.git/**' --max-columns ".to_vec();
-    script.extend_from_slice(
-        limits::WORKSPACE_CONTENT_SNIPPET_BYTES
-            .to_string()
+    let mut script = b"command -v rg >/dev/null 2>&1 || exit 127; printf 'GLIM_CONTENT_V1\\000'; exec rg --no-config --fixed-strings --case-sensitive --hidden --no-ignore --no-follow --no-messages --line-number --byte-offset --with-filename --null --no-heading --color never --line-buffered --sort path --encoding none --glob '!.git' --glob '!**/.git/**'".to_vec();
+    if !query.is_multi_term() {
+        script.extend_from_slice(
+            format!(
+                " --max-columns {} --max-columns-preview",
+                limits::WORKSPACE_CONTENT_SNIPPET_BYTES
+            )
             .as_bytes(),
+        );
+    }
+    // An exact literal term narrows the remote scan. The streaming matcher
+    // verifies every other term, even on lines longer than the preview budget.
+    script.extend_from_slice(b" -e ");
+    super::quote_shell_word(
+        query
+            .anchor()
+            .context("Missing content search term")?
+            .as_bytes(),
+        &mut script,
     );
-    script.extend_from_slice(b" --max-columns-preview -e ");
-    super::quote_shell_word(query.as_bytes(), &mut script);
     script.extend_from_slice(b" --");
     for root in roots {
         ensure!(root.is_absolute(), "Invalid remote content search root");
@@ -146,22 +158,31 @@ fn shell_search(
         );
         let line = number(&mut reader)?;
         let byte_offset = number(&mut reader)?;
-        let preview = field(
-            &mut reader,
-            b'\n',
-            limits::WORKSPACE_CONTENT_SNIPPET_BYTES,
-            true,
-        )?
-        .context("Missing match text")?;
-        if content_search::text_candidate(&path)
-            && !output.push(Match {
-                path,
-                line,
-                offset: byte_offset,
-                snippet: content_search::preview(&preview),
-            })
-        {
-            return Ok(Some(output.finish()));
+        if query.is_multi_term() {
+            let mut scanner = content_search::text_candidate(&path)
+                .then(|| Scanner::for_record(&path, query, line, byte_offset));
+            read_candidate(&mut reader, &mut scanner, &mut output, cancel)?;
+            if output.page.more {
+                return Ok(Some(output.finish()));
+            }
+        } else {
+            let preview = field(
+                &mut reader,
+                b'\n',
+                limits::WORKSPACE_CONTENT_SNIPPET_BYTES,
+                true,
+            )?
+            .context("Missing match text")?;
+            if content_search::text_candidate(&path)
+                && !output.push(Match {
+                    path,
+                    line,
+                    offset: byte_offset,
+                    snippet: content_search::preview(&preview),
+                })
+            {
+                return Ok(Some(output.finish()));
+            }
         }
     }
     let status = process.wait(cancel)?;
@@ -172,6 +193,33 @@ fn shell_search(
         ));
     }
     Ok(Some(page))
+}
+
+fn read_candidate(
+    reader: &mut impl BufRead,
+    scanner: &mut Option<Scanner<'_>>,
+    output: &mut Collector,
+    cancel: &Cancellation,
+) -> Result<()> {
+    loop {
+        cancel.check()?;
+        let bytes = reader.fill_buf()?;
+        ensure!(!bytes.is_empty(), "Incomplete content search output");
+        let end = bytes.iter().position(|&byte| byte == b'\n');
+        let count = end.unwrap_or(bytes.len());
+        if let Some(active) = scanner
+            && !active.feed(&bytes[..count], output)
+        {
+            *scanner = None;
+        }
+        reader.consume(count + usize::from(end.is_some()));
+        if output.page.more || end.is_some() {
+            if let Some(active) = scanner {
+                active.finish(output);
+            }
+            return Ok(());
+        }
+    }
 }
 
 fn number(reader: &mut impl BufRead) -> Result<u64> {
@@ -207,5 +255,34 @@ fn field(
         if end.is_some() {
             return Ok(Some(result));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{io::Cursor, path::Path};
+
+    #[test]
+    fn remote_workspace_search_checks_the_full_candidate_line() -> Result<()> {
+        let path = Path::new("/workspace/example.txt");
+        let query = Query::new("arche ssh");
+        let cancel = Cancellation::default();
+        let mut output = Collector::new(0);
+        let line = format!(
+            "ssh{}arche\nssh only\n",
+            " ".repeat(limits::WORKSPACE_CONTENT_SNIPPET_BYTES)
+        );
+        let mut stream = BufReader::with_capacity(7, Cursor::new(line.as_bytes()));
+        for line_number in [3, 4] {
+            let mut scanner = Some(Scanner::for_record(path, &query, line_number, 50));
+            read_candidate(&mut stream, &mut scanner, &mut output, &cancel)?;
+        }
+        let page = output.finish();
+        assert_eq!(page.matches.len(), 1);
+        assert_eq!(page.matches[0].line, 3);
+        assert_eq!(page.matches[0].offset, 50);
+        assert!(page.matches[0].snippet.contains("arche"));
+        Ok(())
     }
 }

@@ -56,15 +56,17 @@ fn highlighted_match(
     if query.is_empty() {
         return StyledText::new(text);
     }
-    let ranges = if case_sensitive {
-        text.match_indices(query)
-            .map(|(start, matched)| start..start + matched.len())
-            .collect::<Vec<_>>()
-    } else {
-        let folded = text.to_lowercase();
-        if !folded.contains(query) {
-            return StyledText::new(text);
-        }
+    let folded = (!case_sensitive).then(|| text.to_lowercase());
+    let source = folded.as_deref().unwrap_or(&text);
+    let mut ranges: Vec<_> = query
+        .split_whitespace()
+        .flat_map(|term| source.match_indices(term))
+        .map(|(start, matched)| start..start + matched.len())
+        .collect();
+    if ranges.is_empty() {
+        return StyledText::new(text);
+    }
+    if let Some(folded) = folded {
         // Map folded byte offsets back to the original UTF-8 boundaries.
         let mut folded_offset = 0;
         let mut boundaries: Vec<_> = text
@@ -76,28 +78,32 @@ fn highlighted_match(
             })
             .collect();
         boundaries.push((folded.len(), text.len()));
-        let mut ranges: Vec<std::ops::Range<usize>> = Vec::new();
-        for (start, matched) in folded.match_indices(query) {
-            let first = boundaries.partition_point(|&(offset, _)| offset <= start) - 1;
-            let last = boundaries.partition_point(|&(offset, _)| offset < start + matched.len());
-            let range = boundaries[first].1..boundaries[last].1;
-            if let Some(previous) = ranges
-                .last_mut()
-                .filter(|previous| previous.end > range.start)
-            {
-                previous.end = range.end;
-            } else {
-                ranges.push(range);
-            }
+        for range in &mut ranges {
+            let first = boundaries.partition_point(|&(offset, _)| offset <= range.start) - 1;
+            let last = boundaries.partition_point(|&(offset, _)| offset < range.end);
+            *range = boundaries[first].1..boundaries[last].1;
         }
-        ranges
-    };
-    StyledText::new(text).with_highlights(ranges.into_iter().map(|range| (range, style)))
+    }
+    ranges.sort_unstable_by_key(|range| range.start);
+    let mut merged: Vec<std::ops::Range<usize>> = Vec::new();
+    for range in ranges {
+        if let Some(previous) = merged
+            .last_mut()
+            .filter(|previous| previous.end >= range.start)
+        {
+            previous.end = previous.end.max(range.end);
+        } else {
+            merged.push(range);
+        }
+    }
+    StyledText::new(text).with_highlights(merged.into_iter().map(|range| (range, style)))
 }
 
 fn match_context(snippet: &str, query: &str) -> String {
-    if !query.is_empty()
-        && let Some(found) = snippet.find(query)
+    if let Some(found) = query
+        .split_whitespace()
+        .filter_map(|term| snippet.find(term))
+        .min()
         && let Some((start, _)) = snippet[..found].char_indices().rev().nth(23)
         && start > 0
     {
@@ -708,10 +714,6 @@ impl Workspace {
         let query = input.trim();
         let empty_query = query.is_empty();
         let path_query = query.to_lowercase();
-        let snippet_query: String = query
-            .chars()
-            .map(|ch| if ch.is_control() { ' ' } else { ch })
-            .collect();
         let path_color = crate::views::accent(cx);
         let highlight = HighlightStyle {
             color: Some(cx.theme().foreground),
@@ -880,8 +882,8 @@ impl Workspace {
                                     .when_some(hit, |column, hit| {
                                         column.child(div().truncate().text_xs().child(
                                             highlighted_match(
-                                                match_context(&hit.snippet, &snippet_query),
-                                                &snippet_query,
+                                                match_context(&hit.snippet, query),
+                                                query,
                                                 true,
                                                 highlight,
                                             ),
