@@ -47,6 +47,65 @@ impl SearchResult {
     }
 }
 
+fn highlighted_match(
+    text: String,
+    query: &str,
+    case_sensitive: bool,
+    style: HighlightStyle,
+) -> StyledText {
+    if query.is_empty() {
+        return StyledText::new(text);
+    }
+    let ranges = if case_sensitive {
+        text.match_indices(query)
+            .map(|(start, matched)| start..start + matched.len())
+            .collect::<Vec<_>>()
+    } else {
+        let folded = text.to_lowercase();
+        if !folded.contains(query) {
+            return StyledText::new(text);
+        }
+        // Map folded byte offsets back to the original UTF-8 boundaries.
+        let mut folded_offset = 0;
+        let mut boundaries: Vec<_> = text
+            .char_indices()
+            .map(|(offset, ch)| {
+                let boundary = (folded_offset, offset);
+                folded_offset += ch.to_lowercase().map(char::len_utf8).sum::<usize>();
+                boundary
+            })
+            .collect();
+        boundaries.push((folded.len(), text.len()));
+        let mut ranges: Vec<std::ops::Range<usize>> = Vec::new();
+        for (start, matched) in folded.match_indices(query) {
+            let first = boundaries.partition_point(|&(offset, _)| offset <= start) - 1;
+            let last = boundaries.partition_point(|&(offset, _)| offset < start + matched.len());
+            let range = boundaries[first].1..boundaries[last].1;
+            if let Some(previous) = ranges
+                .last_mut()
+                .filter(|previous| previous.end > range.start)
+            {
+                previous.end = range.end;
+            } else {
+                ranges.push(range);
+            }
+        }
+        ranges
+    };
+    StyledText::new(text).with_highlights(ranges.into_iter().map(|range| (range, style)))
+}
+
+fn match_context(snippet: &str, query: &str) -> String {
+    if !query.is_empty()
+        && let Some(found) = snippet.find(query)
+        && let Some((start, _)) = snippet[..found].char_indices().rev().nth(23)
+        && start > 0
+    {
+        return format!("…{}", &snippet[start..]);
+    }
+    snippet.to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Match, Path, SearchResult};
@@ -341,7 +400,7 @@ impl Workspace {
             )
             .accessibility_label(label.clone())
             .on_hover(cx.listener(move |view, hovered: &bool, window, _| {
-                if *hovered {
+                if *hovered && !view.search_visible {
                     view.path_hint
                         .show(&label, "", false, hint_bounds.get(), window);
                 } else {
@@ -485,6 +544,7 @@ impl Workspace {
         if !self.search_visible {
             self.record_workspace_action("open_search", []);
             self.search_previous_focus = window.focused(cx);
+            self.path_hint.hide();
             self.search_visible = true;
             self.start_remote_search_index(false, window, cx);
             self.search_files(window, cx);
@@ -644,7 +704,31 @@ impl Workspace {
 
     pub(super) fn search_dialog(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let rows = self.search_rows(cx);
-        let empty_query = self.search.read(cx).value().trim().is_empty();
+        let input = self.search.read(cx).value();
+        let query = input.trim();
+        let empty_query = query.is_empty();
+        let path_query = query.to_lowercase();
+        let snippet_query: String = query
+            .chars()
+            .map(|ch| if ch.is_control() { ' ' } else { ch })
+            .collect();
+        let path_color = crate::views::accent(cx);
+        let highlight = HighlightStyle {
+            color: Some(cx.theme().foreground),
+            background_color: Some(path_color.opacity(0.25)),
+            font_weight: Some(FontWeight::SEMIBOLD),
+            ..Default::default()
+        };
+        let icon_button = |id, icon, label| {
+            Button::new(id)
+                .small()
+                .w(px(28.))
+                .h(px(28.))
+                .flex_shrink_0()
+                .icon(Icon::new(icon).size(px(16.)))
+                .accessibility_label(label)
+                .ghost()
+        };
         let owner = cx.entity().downgrade();
         let mut list = v_flex()
             .id("workspace-search-list")
@@ -753,6 +837,7 @@ impl Workspace {
                 if let Some(hit) = hit {
                     name = format!("{name}:{}", hit.line);
                 }
+                let path_query = if hit.is_none() { &path_query } else { "" };
                 Button::new(("workspace-search-result", index))
                     .custom(
                         ButtonCustomVariant::new(cx)
@@ -768,7 +853,6 @@ impl Workspace {
                     .when(index == self.search_selected, |row| {
                         row.bg(crate::views::selection_background(cx))
                     })
-                    .tooltip(path.to_string_lossy().into_owned())
                     .accessibility_label(format!("{} {}", tr("Open"), path.display()))
                     .child(
                         h_flex()
@@ -780,18 +864,28 @@ impl Workspace {
                                 v_flex()
                                     .flex_1()
                                     .min_w_0()
-                                    .child(div().truncate().text_sm().child(name))
+                                    .child(div().truncate().text_sm().child(highlighted_match(
+                                        name, path_query, false, highlight,
+                                    )))
                                     .child(
                                         div()
                                             .truncate()
                                             .text_xs()
-                                            .text_color(cx.theme().muted_foreground)
-                                            .child(location),
+                                            .text_color(path_color)
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .child(highlighted_match(
+                                                location, path_query, false, highlight,
+                                            )),
                                     )
                                     .when_some(hit, |column, hit| {
-                                        column.child(
-                                            div().truncate().text_xs().child(hit.snippet.clone()),
-                                        )
+                                        column.child(div().truncate().text_xs().child(
+                                            highlighted_match(
+                                                match_context(&hit.snippet, &snippet_query),
+                                                &snippet_query,
+                                                true,
+                                                highlight,
+                                            ),
+                                        ))
                                     }),
                             ),
                     )
@@ -840,11 +934,11 @@ impl Workspace {
                                     .min_w_0(),
                             )
                             .child(
-                                crate::views::icon_button("search-close", IconName::X, tr("Close"))
-                                    .ghost()
-                                    .on_click(cx.listener(|view, _, window, cx| {
+                                icon_button("search-close", IconName::X, tr("Close")).on_click(
+                                    cx.listener(|view, _, window, cx| {
                                         view.close_search(window, cx)
-                                    })),
+                                    }),
+                                ),
                             ),
                     )
                     .child(list)
@@ -871,7 +965,7 @@ impl Workspace {
                             )
                             .when(self.remote.is_some() || !empty_query, |footer| {
                                 footer.child(
-                                    crate::views::icon_button(
+                                    icon_button(
                                         "refresh-remote-search",
                                         IconName::RefreshCw,
                                         self.search_error
@@ -880,7 +974,6 @@ impl Workspace {
                                             .map(|error| format!("{}: {error}", tr("Retry")))
                                             .unwrap_or_else(|| tr("Refresh file search")),
                                     )
-                                    .ghost()
                                     .on_click(cx.listener(
                                         |view, _, window, cx| view.retry_search(window, cx),
                                     )),
@@ -889,12 +982,11 @@ impl Workspace {
                             .when(self.search_offset > 0 || self.search_more, |footer| {
                                 footer
                                     .child(
-                                        crate::views::icon_button(
+                                        icon_button(
                                             "search-previous",
                                             IconName::ChevronLeft,
                                             tr("Previous"),
                                         )
-                                        .ghost()
                                         .disabled(self.search_offset == 0 || self.search_loading)
                                         .on_click(
                                             cx.listener(|view, _, window, cx| {
@@ -907,12 +999,11 @@ impl Workspace {
                                         ),
                                     )
                                     .child(
-                                        crate::views::icon_button(
+                                        icon_button(
                                             "search-next",
                                             IconName::ChevronRight,
                                             tr("Next page"),
                                         )
-                                        .ghost()
                                         .disabled(!self.search_more || self.search_loading)
                                         .on_click(
                                             cx.listener(|view, _, window, cx| {
