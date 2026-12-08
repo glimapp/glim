@@ -240,8 +240,7 @@ impl Workspace {
             self.loading_path = None;
         }
         self.incoming_file_task = None;
-        self.search_task = None;
-        self.search_loading = false;
+        self.cancel_search_tasks();
         let mut retained_tabs = 0;
         for reader in &mut self.tabs {
             if reader.document.draft_directory.is_none()

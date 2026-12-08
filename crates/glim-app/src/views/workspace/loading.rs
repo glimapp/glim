@@ -259,7 +259,7 @@ impl Workspace {
             return;
         }
         self.search_results.clear();
-        self.search_task = None;
+        self.cancel_search_tasks();
         self.pending_anchor = None;
         if let Some(index) = self.tabs.iter().position(|t| t.document.owns_path(&path)) {
             self.activate_tab(index, window, cx);
@@ -351,7 +351,7 @@ impl Workspace {
         }
         self.refresh_task = None;
         self.error = None;
-        self.search_task = None;
+        self.cancel_search_tasks();
         self.watch_setup = None;
         self.watch_task = None;
         self.watch = None;
@@ -472,7 +472,7 @@ impl Workspace {
         self.root = self.roots.first().cloned();
         self.restoring_roots = None;
         self.search_results.clear();
-        self.search_task = None;
+        self.cancel_search_tasks();
         self.pending_anchor = None;
         if cx.try_global::<crate::app::RecentWorkspaces>().is_some() {
             self.remember_current_workspace(cx);

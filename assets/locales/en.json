@@ -816,6 +816,8 @@
   "Not connected": "Not connected",
   "Add SSH Connection": "Add SSH Connection",
   "SSH connection timed out; reconnect to continue": "SSH connection timed out; reconnect to continue",
+  "All results": "All results",
+  "File paths": "File paths",
   "File names": "File names",
   "File index will retry automatically": "File index will retry automatically",
   "No matches in cached files. Indexing will retry automatically.": "No matches in cached files. Indexing will retry automatically.",

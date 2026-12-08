@@ -187,8 +187,7 @@ impl Workspace {
         self.reader_toolbar
             .update(Bounds::default(), b"[]", false, true, window);
         self.search_visible = false;
-        self.search_task = None;
-        self.search_loading = false;
+        self.cancel_search_tasks();
         self.search_previous_focus = None;
         self.set_file_fullscreen(false, window);
         self.flush_usage();

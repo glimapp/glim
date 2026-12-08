@@ -487,7 +487,7 @@ impl Workspace {
                 self.remember_remote(cx);
             }
         }
-        self.search_task = None;
+        self.cancel_search_tasks();
         self.search_results.clear();
         self.remember_session(cx);
         self.refresh(window, cx);

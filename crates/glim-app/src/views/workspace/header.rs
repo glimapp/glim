@@ -100,12 +100,10 @@ impl Workspace {
     }
     pub(super) fn search_input_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.search_offset = 0;
-        self.search_filename_fallback = false;
         self.load_search_page_with_debounce(true, window, cx);
     }
     pub(super) fn search_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.search_offset = 0;
-        self.search_filename_fallback = false;
         self.search_selected = 0;
         self.search_scroll.set_offset(point(px(0.), px(0.)));
         self.load_search_page(window, cx);
@@ -121,10 +119,11 @@ impl Workspace {
     ) {
         let query = self.search.read(cx).value().to_string();
         self.search_results.clear();
-        self.search_task = None;
+        self.cancel_search_tasks();
         self.search_more = false;
-        self.search_loading = false;
+        self.search_content_more = false;
         self.search_error = None;
+        self.search_content_error = None;
         self.search_partial = false;
         self.search_selected = 0;
         self.search_scroll.set_offset(point(px(0.), px(0.)));
@@ -147,8 +146,10 @@ impl Workspace {
             cx.notify();
             return;
         }
-        if !self.search_filename_fallback {
-            self.load_content_search(query, debounce, window, cx);
+        if self.search_scope != super::search::SearchScope::Paths {
+            self.load_content_search(query.clone(), debounce, window, cx);
+        }
+        if self.search_scope == super::search::SearchScope::Content {
             return;
         }
         self.search_loading = true;
@@ -227,30 +228,12 @@ impl Workspace {
                                         ],
                                     );
                                 }
-                                let selected = view
-                                    .search_results
-                                    .get(view.search_selected)
-                                    .map(|result| result.path().to_path_buf());
-                                let previous_selection = view.search_selected;
-                                view.search_results = page
-                                    .paths
-                                    .into_iter()
-                                    .map(super::search::SearchResult::File)
-                                    .collect();
-                                view.search_selected = selected
-                                    .as_ref()
-                                    .and_then(|path| {
-                                        view.search_results
-                                            .iter()
-                                            .position(|result| result.path() == path)
-                                    })
-                                    .unwrap_or(
-                                        view.search_selected
-                                            .min(view.search_results.len().saturating_sub(1)),
-                                    );
-                                if previous_selection != view.search_selected {
-                                    view.search_scroll.scroll_to_item(view.search_selected);
-                                }
+                                view.replace_search_results(
+                                    false,
+                                    page.paths
+                                        .into_iter()
+                                        .map(super::search::SearchResult::File),
+                                );
                                 view.search_more = page.more;
                                 view.search_partial = partial;
                                 view.search_error = None;

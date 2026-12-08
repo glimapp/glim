@@ -19,6 +19,13 @@ use std::{
     time::Duration,
 };
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum SearchScope {
+    All,
+    Paths,
+    Content,
+}
+
 pub(super) enum SearchResult {
     File(PathBuf),
     Content(Match),
@@ -161,6 +168,53 @@ mod tests {
 }
 
 impl Workspace {
+    pub(super) fn cancel_search_tasks(&mut self) {
+        self.search_task = None;
+        self.search_content_task = None;
+        self.search_loading = false;
+        self.search_content_loading = false;
+    }
+
+    pub(super) fn replace_search_results(
+        &mut self,
+        content: bool,
+        results: impl IntoIterator<Item = SearchResult>,
+    ) {
+        let selected = self.search_results.get(self.search_selected).map(|result| {
+            let (path, hit) = result.row();
+            (path.to_path_buf(), hit.map(|hit| hit.offset))
+        });
+        self.search_results
+            .retain(|result| result.row().1.is_some() != content);
+        if content {
+            self.search_results.extend(results);
+        } else {
+            self.search_results.splice(..0, results);
+        }
+        let previous = self.search_selected;
+        self.search_selected = selected
+            .and_then(|(selected_path, selected_offset)| {
+                self.search_results.iter().position(|result| {
+                    let (path, hit) = result.row();
+                    path == selected_path && hit.map(|hit| hit.offset) == selected_offset
+                })
+            })
+            .unwrap_or(previous.min(self.search_results.len().saturating_sub(1)));
+        if self.search_selected != previous {
+            self.search_scroll.scroll_to_item(self.search_selected);
+        }
+    }
+
+    fn search_pending(&self) -> bool {
+        self.search_loading || self.search_content_loading
+    }
+
+    fn search_failure(&self) -> Option<&SharedString> {
+        self.search_error
+            .as_ref()
+            .or(self.search_content_error.as_ref())
+    }
+
     pub(super) fn load_content_search(
         &mut self,
         query: String,
@@ -168,12 +222,12 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.search_loading = true;
+        self.search_content_loading = true;
         let roots = self.roots.clone();
         let remote = self.remote.clone();
         let offset = self.search_offset;
         let (cancel, guard) = glim_services::work::Cancellation::task();
-        self.search_task = Some(cx.spawn_in(window, async move |view, cx| {
+        self.search_content_task = Some(cx.spawn_in(window, async move |view, cx| {
             let _guard = guard;
             if debounce {
                 cx.background_executor()
@@ -209,38 +263,20 @@ impl Workspace {
                         ),
                     ),
                     ("offset", glim_services::telemetry::number(offset as u64)),
-                    (
-                        "filename_fallback",
-                        glim_services::telemetry::flag(
-                            offset == 0
-                                && result.as_ref().map_or(true, |page| page.matches.is_empty()),
-                        ),
-                    ),
                 ],
             );
-            let _ = view.update_in(cx, |view, window, cx| {
-                if offset == 0
-                    && match &result {
-                        Ok(page) => page.matches.is_empty(),
-                        Err(_) => true,
-                    }
-                {
-                    view.search_filename_fallback = true;
-                    view.load_search_page(window, cx);
-                    return;
-                }
-                view.search_loading = false;
+            let _ = view.update(cx, |view, cx| {
+                view.search_content_loading = false;
                 match result {
                     Ok(page) => {
-                        view.search_results = page
-                            .matches
-                            .into_iter()
-                            .map(SearchResult::Content)
-                            .collect();
-                        view.search_more = page.more;
-                        view.search_error = page.warning.map(Into::into);
+                        view.replace_search_results(
+                            true,
+                            page.matches.into_iter().map(SearchResult::Content),
+                        );
+                        view.search_content_more = page.more;
+                        view.search_content_error = page.warning.map(Into::into);
                     }
-                    Err(error) => view.search_error = Some(format!("{error:#}").into()),
+                    Err(error) => view.search_content_error = Some(format!("{error:#}").into()),
                 }
                 cx.notify();
             });
@@ -295,14 +331,16 @@ impl Workspace {
     }
 
     fn search_status(&self, cx: &App) -> Option<String> {
-        if !self.search_filename_fallback && !self.search.read(cx).value().trim().is_empty() {
-            return Some(tr(if self.search_loading {
-                "Searching file contents…"
-            } else if self.search_error.is_some() {
-                "Content search is incomplete"
-            } else {
-                "Case-sensitive · Text files"
-            }));
+        if self.search_content_loading {
+            return Some(tr("Searching file contents…"));
+        }
+        if self.search_content_error.is_some() {
+            return Some(tr("Content search is incomplete"));
+        }
+        if self.search_scope == SearchScope::Content
+            && !self.search.read(cx).value().trim().is_empty()
+        {
+            return Some(tr("Case-sensitive · Text files"));
         }
         if self.search_indexing {
             Some(self.search_indexed_files.map_or_else(
@@ -332,7 +370,7 @@ impl Workspace {
     pub(super) fn search_button(&self, cx: &mut Context<Self>) -> Button {
         let hint_bounds = std::rc::Rc::new(std::cell::Cell::new(Bounds::default()));
         let painted_bounds = hint_bounds.clone();
-        let scanning = self.search_is_scanning() || self.search_loading;
+        let scanning = self.search_is_scanning() || self.search_pending();
         let mut label = format!("{} · ⌘K", tr("Search workspace files"));
         if let Some(status) = self.search_status(cx) {
             label.push('\n');
@@ -497,8 +535,7 @@ impl Workspace {
                                 Ok(glim_services::remote::SearchIndexUpdate::Ready(_))
                             );
                             let previous_error = view.search_index_error.take();
-                            let filename_fallback = view.search_filename_fallback;
-                            if filename_fallback && view.search_error == previous_error {
+                            if view.search_error == previous_error {
                                 view.search_error = None;
                             }
                             let warning = match &result {
@@ -568,12 +605,13 @@ impl Workspace {
             [("semantic", glim_services::telemetry::text("state_change"))],
         );
         self.search_visible = false;
-        self.search_task = None;
-        self.search_loading = false;
+        self.cancel_search_tasks();
         self.search_error = None;
+        self.search_content_error = None;
         self.search_results.clear();
         self.search_offset = 0;
         self.search_more = false;
+        self.search_content_more = false;
         if let Some(focus) = self.search_previous_focus.take() {
             window.focus(&focus, cx);
         } else {
@@ -731,6 +769,9 @@ impl Workspace {
                 .accessibility_label(label)
                 .ghost()
         };
+        let path_scope = self.search_scope != SearchScope::Content;
+        let pending = self.search_pending();
+        let more = self.search_more || self.search_content_more;
         let owner = cx.entity().downgrade();
         let mut list = v_flex()
             .id("workspace-search-list")
@@ -742,9 +783,8 @@ impl Workspace {
             .py_2();
 
         if let Some(error) = self
-            .search_error
-            .as_ref()
-            .filter(|_| rows.is_empty() && !empty_query)
+            .search_failure()
+            .filter(|_| rows.is_empty() && !empty_query && !pending)
         {
             let detail = error.clone();
             list = list.child(
@@ -778,21 +818,18 @@ impl Workspace {
                     ),
             );
         } else if rows.is_empty() {
-            let message = if self.search_loading {
-                if self.search_filename_fallback {
+            let message =
+                if self.search_loading || (path_scope && self.search_indexing && !empty_query) {
                     "Searching files…"
-                } else {
+                } else if self.search_content_loading {
                     "Searching file contents…"
-                }
-            } else if self.search_filename_fallback && self.search_index_error.is_some() {
-                "No matches in cached files. Indexing will retry automatically."
-            } else if self.search_indexing && self.search_filename_fallback {
-                "Searching files…"
-            } else if empty_query {
-                "No recently opened files"
-            } else {
-                "No matching files"
-            };
+                } else if path_scope && self.search_index_error.is_some() && !empty_query {
+                    "No matches in cached files. Indexing will retry automatically."
+                } else if empty_query {
+                    "No recently opened files"
+                } else {
+                    "No matching files"
+                };
             list = list.child(
                 v_flex()
                     .p_3()
@@ -943,6 +980,40 @@ impl Workspace {
                                 ),
                             ),
                     )
+                    .child(
+                        h_flex()
+                            .id("workspace-search-scope")
+                            .flex_shrink_0()
+                            .px_3()
+                            .py_1()
+                            .gap_1()
+                            .border_b_1()
+                            .border_color(cx.theme().border)
+                            .children(
+                                [
+                                    (SearchScope::All, "All results"),
+                                    (SearchScope::Paths, "File paths"),
+                                    (SearchScope::Content, "File contents"),
+                                ]
+                                .into_iter()
+                                .enumerate()
+                                .map(|(index, (scope, label))| {
+                                    Button::new(("search-scope", index))
+                                        .small()
+                                        .ghost()
+                                        .selected(self.search_scope == scope)
+                                        .label(tr(label))
+                                        .on_click(cx.listener(move |view, _, window, cx| {
+                                            if view.search_scope != scope {
+                                                view.search_scope = scope;
+                                                view.search_files(window, cx);
+                                            }
+                                            view.search
+                                                .update(cx, |input, cx| input.focus(window, cx));
+                                        }))
+                                }),
+                            ),
+                    )
                     .child(list)
                     .child(
                         h_flex()
@@ -970,8 +1041,7 @@ impl Workspace {
                                     icon_button(
                                         "refresh-remote-search",
                                         IconName::RefreshCw,
-                                        self.search_error
-                                            .as_ref()
+                                        self.search_failure()
                                             .or(self.search_index_error.as_ref())
                                             .map(|error| format!("{}: {error}", tr("Retry")))
                                             .unwrap_or_else(|| tr("Refresh file search")),
@@ -981,7 +1051,7 @@ impl Workspace {
                                     )),
                                 )
                             })
-                            .when(self.search_offset > 0 || self.search_more, |footer| {
+                            .when(self.search_offset > 0 || more, |footer| {
                                 footer
                                     .child(
                                         icon_button(
@@ -989,7 +1059,7 @@ impl Workspace {
                                             IconName::ChevronLeft,
                                             tr("Previous"),
                                         )
-                                        .disabled(self.search_offset == 0 || self.search_loading)
+                                        .disabled(self.search_offset == 0 || pending)
                                         .on_click(
                                             cx.listener(|view, _, window, cx| {
                                                 view.search_offset =
@@ -1006,7 +1076,7 @@ impl Workspace {
                                             IconName::ChevronRight,
                                             tr("Next page"),
                                         )
-                                        .disabled(!self.search_more || self.search_loading)
+                                        .disabled(!more || pending)
                                         .on_click(
                                             cx.listener(|view, _, window, cx| {
                                                 view.search_offset =

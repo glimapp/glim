@@ -175,8 +175,7 @@ impl Workspace {
             result.relocate(source, destination, search_scope_changed);
         }
         if search_scope_changed {
-            self.search_task = None;
-            self.search_loading = false;
+            self.cancel_search_tasks();
         }
         if let Some(explorer) = &self.explorer {
             explorer.update(cx, |explorer, cx| {

@@ -816,6 +816,8 @@
   "Not connected": "未连接",
   "Add SSH Connection": "添加 SSH 连接",
   "SSH connection timed out; reconnect to continue": "SSH 连接响应超时，请重新连接",
+  "All results": "全部",
+  "File paths": "文件路径",
   "File names": "文件名",
   "File index will retry automatically": "文件索引将在后台自动重试",
   "No matches in cached files. Indexing will retry automatically.": "已缓存文件中暂无匹配，索引将在后台自动重试。",

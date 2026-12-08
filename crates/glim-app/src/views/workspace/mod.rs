@@ -73,7 +73,11 @@ pub struct Workspace {
     history_swipe: Option<gestures::HistorySwipe>,
     search: Entity<InputState>,
     search_visible: bool,
-    search_filename_fallback: bool,
+    search_scope: search::SearchScope,
+    search_content_loading: bool,
+    search_content_error: Option<SharedString>,
+    search_content_more: bool,
+    search_content_task: Option<Task<()>>,
     pending_search_location: Option<(PathBuf, u64)>,
     search_focus: FocusHandle,
     search_previous_focus: Option<FocusHandle>,
@@ -207,7 +211,7 @@ impl Workspace {
         self.page = Page::Settings;
         self.integrations.update(cx, |view, cx| view.reload(cx));
         self.search_results.clear();
-        self.search_task = None;
+        self.cancel_search_tasks();
         window.focus(&self.focus, cx);
         cx.notify();
     }
@@ -330,7 +334,11 @@ impl Workspace {
             watch_scan_task: None,
             search,
             search_visible: false,
-            search_filename_fallback: false,
+            search_scope: search::SearchScope::All,
+            search_content_loading: false,
+            search_content_error: None,
+            search_content_more: false,
+            search_content_task: None,
             pending_search_location: None,
             search_focus: cx.focus_handle(),
             search_previous_focus: None,

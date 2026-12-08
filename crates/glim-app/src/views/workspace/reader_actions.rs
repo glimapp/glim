@@ -662,7 +662,7 @@ impl super::Workspace {
                 if self.page == Page::Document && self.active_reader().is_some() {
                     self.set_file_fullscreen(!self.file_fullscreen, window);
                     self.search_results.clear();
-                    self.search_task = None;
+                    self.cancel_search_tasks();
                     self.history_swipe = None;
                     // Keep the existing reader and its editing/preview state alive.
                     window.focus(&self.focus, cx);
