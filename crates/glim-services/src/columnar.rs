@@ -1,12 +1,7 @@
 //! Read-only, on-demand Parquet, Arrow IPC, and Feather v2 dataset browser.
 use crate::{limits, work::Cancellation};
 use anyhow::{Context, Result, anyhow, bail, ensure};
-use arrow_array::{
-    Array, ArrayRef, BinaryArray, BinaryViewArray, FixedSizeBinaryArray, FixedSizeListArray,
-    LargeBinaryArray, LargeListArray, LargeListViewArray, ListArray, ListViewArray, MapArray,
-    RecordBatch, StructArray, UnionArray,
-};
-use arrow_cast::display::{ArrayFormatter, FormatOptions};
+use arrow_array::RecordBatch;
 use arrow_ipc::reader::{FileReader as ArrowFileReader, StreamReader as ArrowStreamReader};
 use arrow_schema::{DataType, Field, SchemaRef};
 use glim_core::{
@@ -26,6 +21,9 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
+
+mod value;
+use value::{ColumnFormatter, Filter};
 
 const PARQUET_MAGIC: &[u8; 4] = b"PAR1";
 const ARROW_IPC_FILE_MAGIC: &[u8; 6] = b"ARROW1";
@@ -457,286 +455,6 @@ fn truncate_chars(text: &str, max_chars: usize) -> String {
     }
 }
 
-fn format_binary_summary(bytes: &[u8]) -> String {
-    let limit = limits::COLUMNAR_BLOB_BYTES;
-    let shown = bytes.len().min(limit);
-    let mut hex = String::with_capacity(shown * 3 + 24);
-    for (i, byte) in bytes[..shown].iter().enumerate() {
-        if i > 0 {
-            hex.push(' ');
-        }
-        use std::fmt::Write;
-        let _ = write!(hex, "{byte:02x}");
-    }
-    if bytes.len() > limit {
-        format!("<{} B: {hex} …>", bytes.len())
-    } else if bytes.is_empty() {
-        "<0 B>".into()
-    } else {
-        format!("<{} B: {hex}>", bytes.len())
-    }
-}
-
-fn format_binary_full(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    let mut out = String::with_capacity(bytes.len() * 3 + 32);
-    let _ = writeln!(out, "Binary ({} bytes)", bytes.len());
-    for (offset, chunk) in bytes.chunks(16).enumerate() {
-        let _ = write!(out, "{:08x}: ", offset * 16);
-        for (i, byte) in chunk.iter().enumerate() {
-            if i > 0 {
-                out.push(' ');
-            }
-            let _ = write!(out, "{byte:02x}");
-        }
-        out.push('\n');
-    }
-    out
-}
-
-fn binary_slice(array: &dyn Array, row: usize) -> Option<&[u8]> {
-    if let Some(a) = array.as_any().downcast_ref::<BinaryArray>() {
-        return Some(a.value(row));
-    }
-    if let Some(a) = array.as_any().downcast_ref::<LargeBinaryArray>() {
-        return Some(a.value(row));
-    }
-    if let Some(a) = array.as_any().downcast_ref::<FixedSizeBinaryArray>() {
-        return Some(a.value(row));
-    }
-    if let Some(a) = array.as_any().downcast_ref::<BinaryViewArray>() {
-        return Some(a.value(row));
-    }
-    None
-}
-
-fn is_nested_type(dt: &DataType) -> bool {
-    matches!(
-        dt,
-        DataType::Struct(_)
-            | DataType::List(_)
-            | DataType::LargeList(_)
-            | DataType::FixedSizeList(_, _)
-            | DataType::ListView(_)
-            | DataType::LargeListView(_)
-            | DataType::Map(_, _)
-            | DataType::Union(_, _)
-    )
-}
-
-fn array_element_to_json(array: &dyn Array, row: usize, depth: usize) -> serde_json::Value {
-    if array.is_null(row) {
-        return serde_json::Value::Null;
-    }
-    if depth > 16 {
-        return serde_json::Value::String("…".into());
-    }
-    if let Some(bytes) = binary_slice(array, row) {
-        return serde_json::Value::String(format_binary_summary(bytes));
-    }
-    match array.data_type() {
-        DataType::Struct(fields) => {
-            if let Some(s) = array.as_any().downcast_ref::<StructArray>() {
-                let mut map = serde_json::Map::with_capacity(fields.len());
-                for (i, field) in fields.iter().enumerate() {
-                    map.insert(
-                        field.name().clone(),
-                        array_element_to_json(s.column(i).as_ref(), row, depth + 1),
-                    );
-                }
-                return serde_json::Value::Object(map);
-            }
-        }
-        DataType::List(_) => {
-            if let Some(list) = array.as_any().downcast_ref::<ListArray>() {
-                let values = list.value(row);
-                let items = (0..values.len())
-                    .map(|i| array_element_to_json(values.as_ref(), i, depth + 1))
-                    .collect();
-                return serde_json::Value::Array(items);
-            }
-        }
-        DataType::LargeList(_) => {
-            if let Some(list) = array.as_any().downcast_ref::<LargeListArray>() {
-                let values = list.value(row);
-                let items = (0..values.len())
-                    .map(|i| array_element_to_json(values.as_ref(), i, depth + 1))
-                    .collect();
-                return serde_json::Value::Array(items);
-            }
-        }
-        DataType::FixedSizeList(_, _) => {
-            if let Some(list) = array.as_any().downcast_ref::<FixedSizeListArray>() {
-                let values = list.value(row);
-                let items = (0..values.len())
-                    .map(|i| array_element_to_json(values.as_ref(), i, depth + 1))
-                    .collect();
-                return serde_json::Value::Array(items);
-            }
-        }
-        DataType::ListView(_) => {
-            if let Some(list) = array.as_any().downcast_ref::<ListViewArray>() {
-                let values = list.value(row);
-                let items = (0..values.len())
-                    .map(|i| array_element_to_json(values.as_ref(), i, depth + 1))
-                    .collect();
-                return serde_json::Value::Array(items);
-            }
-        }
-        DataType::LargeListView(_) => {
-            if let Some(list) = array.as_any().downcast_ref::<LargeListViewArray>() {
-                let values = list.value(row);
-                let items = (0..values.len())
-                    .map(|i| array_element_to_json(values.as_ref(), i, depth + 1))
-                    .collect();
-                return serde_json::Value::Array(items);
-            }
-        }
-        DataType::Map(_, _) => {
-            if let Some(map_arr) = array.as_any().downcast_ref::<MapArray>() {
-                let entries = map_arr.value(row);
-                let keys = entries.column(0);
-                let vals = entries.column(1);
-                let mut map = serde_json::Map::with_capacity(entries.len());
-                for i in 0..entries.len() {
-                    let key_val = array_element_to_json(keys.as_ref(), i, depth + 1);
-                    let key = match key_val {
-                        serde_json::Value::String(s) => s,
-                        other => other.to_string(),
-                    };
-                    map.insert(key, array_element_to_json(vals.as_ref(), i, depth + 1));
-                }
-                return serde_json::Value::Object(map);
-            }
-        }
-        DataType::Union(_, _) => {
-            if let Some(union) = array.as_any().downcast_ref::<UnionArray>() {
-                let type_id = union.type_id(row);
-                let child = union.child(type_id);
-                let value_offset = union.value_offset(row);
-                return array_element_to_json(child.as_ref(), value_offset, depth + 1);
-            }
-        }
-        _ => {}
-    }
-
-    let formatted = format_scalar_value(array, row);
-    serde_json::Value::String(formatted)
-}
-
-fn format_scalar_value(array: &dyn Array, row: usize) -> String {
-    if array.is_null(row) {
-        return "NULL".into();
-    }
-    if let Some(bytes) = binary_slice(array, row) {
-        return format_binary_summary(bytes);
-    }
-    let options = FormatOptions::default().with_null("NULL");
-    match ArrayFormatter::try_new(array, &options) {
-        Ok(formatter) => formatter.value(row).to_string(),
-        Err(_) => format!("<{}>", array.data_type()),
-    }
-}
-
-struct ColumnFormatter<'a> {
-    array: &'a dyn Array,
-    scalar: Option<ArrayFormatter<'a>>,
-    is_binary: bool,
-    is_nested: bool,
-}
-
-impl<'a> ColumnFormatter<'a> {
-    fn new(array: &'a ArrayRef) -> Self {
-        let dt = array.data_type();
-        let is_binary = matches!(
-            dt,
-            DataType::Binary
-                | DataType::LargeBinary
-                | DataType::FixedSizeBinary(_)
-                | DataType::BinaryView
-        );
-        let is_nested = is_nested_type(dt);
-        let scalar = if !is_binary && !is_nested {
-            let options = FormatOptions::default().with_null("NULL");
-            ArrayFormatter::try_new(array.as_ref(), &options).ok()
-        } else {
-            None
-        };
-        Self {
-            array: array.as_ref(),
-            scalar,
-            is_binary,
-            is_nested,
-        }
-    }
-
-    fn summary(&self, row: usize) -> String {
-        if self.array.is_null(row) {
-            return "NULL".into();
-        }
-        if self.is_binary {
-            if let Some(bytes) = binary_slice(self.array, row) {
-                return format_binary_summary(bytes);
-            }
-        }
-        if self.is_nested {
-            let json = array_element_to_json(self.array, row, 0);
-            let compact = json.to_string();
-            return truncate_chars(&compact, limits::COLUMNAR_CELL_CHARS);
-        }
-        if let Some(formatter) = &self.scalar {
-            let text = formatter.value(row).to_string();
-            return truncate_chars(&text, limits::COLUMNAR_CELL_CHARS);
-        }
-        format!("<{}>", self.array.data_type())
-    }
-
-    fn matches_filter(&self, row: usize, needle_lower: &str) -> bool {
-        if self.array.is_null(row) {
-            return "null".contains(needle_lower);
-        }
-        if self.is_binary {
-            if let Some(bytes) = binary_slice(self.array, row) {
-                return format_binary_summary(bytes)
-                    .to_lowercase()
-                    .contains(needle_lower);
-            }
-            return false;
-        }
-        if self.is_nested {
-            let json = array_element_to_json(self.array, row, 0);
-            return json.to_string().to_lowercase().contains(needle_lower);
-        }
-        if let Some(formatter) = &self.scalar {
-            return formatter
-                .value(row)
-                .to_string()
-                .to_lowercase()
-                .contains(needle_lower);
-        }
-        false
-    }
-
-    fn full(&self, row: usize) -> String {
-        if self.array.is_null(row) {
-            return "NULL".into();
-        }
-        if self.is_binary {
-            if let Some(bytes) = binary_slice(self.array, row) {
-                return format_binary_full(bytes);
-            }
-        }
-        if self.is_nested {
-            let json = array_element_to_json(self.array, row, 0);
-            return serde_json::to_string_pretty(&json).unwrap_or_else(|_| json.to_string());
-        }
-        if let Some(formatter) = &self.scalar {
-            return formatter.value(row).to_string();
-        }
-        format!("<{}>", self.array.data_type())
-    }
-}
-
 /// Build a sorted unique projection list and a map from original column index -> projected batch index.
 fn build_projection(
     indices: impl IntoIterator<Item = usize>,
@@ -882,7 +600,7 @@ pub fn read_page(dataset: &Dataset, query: &Query, cancel: &Cancellation) -> Res
 
     let filter = query.search.trim();
     let filtering = !filter.is_empty();
-    let needle_lower = filter.to_lowercase();
+    let filter = Filter::new(filter);
 
     let filter_cols: Vec<usize> = if !filtering {
         Vec::new()
@@ -943,8 +661,8 @@ pub fn read_page(dataset: &Dataset, query: &Query, cancel: &Cancellation) -> Res
                     }
                     let cells: Vec<String> = display_formatters
                         .iter()
-                        .map(|fmt| fmt.summary(r))
-                        .collect();
+                        .map(|fmt| fmt.summary(r, cancel, deadline))
+                        .collect::<Result<_>>()?;
                     rows_builder
                         .try_push(cells.iter().map(String::as_str))
                         .map_err(|_| anyhow!("Not enough memory budget to display this page."))?;
@@ -967,9 +685,7 @@ pub fn read_page(dataset: &Dataset, query: &Query, cancel: &Cancellation) -> Res
                 if r % 256 == 0 {
                     check_budget(cancel, deadline)?;
                 }
-                let matched = filter_formatters
-                    .iter()
-                    .any(|fmt| fmt.matches_filter(r, &needle_lower));
+                let matched = filter.matches(&filter_formatters, r, cancel, deadline)?;
                 if !matched {
                     continue;
                 }
@@ -983,8 +699,8 @@ pub fn read_page(dataset: &Dataset, query: &Query, cancel: &Cancellation) -> Res
                 }
                 let cells: Vec<String> = display_formatters
                     .iter()
-                    .map(|fmt| fmt.summary(r))
-                    .collect();
+                    .map(|fmt| fmt.summary(r, cancel, deadline))
+                    .collect::<Result<_>>()?;
                 rows_builder
                     .try_push(cells.iter().map(String::as_str))
                     .map_err(|_| anyhow!("Not enough memory budget to display this page."))?;
@@ -1030,7 +746,7 @@ pub fn count_rows(dataset: &Dataset, query: &Query, cancel: &Cancellation) -> Re
         return Ok(total);
     }
 
-    let needle_lower = filter.to_lowercase();
+    let filter = Filter::new(filter);
     let filter_cols: Vec<usize> = if let Some(col) = query.search_column {
         if col < dataset.arrow_schema.fields().len() {
             vec![col]
@@ -1054,10 +770,7 @@ pub fn count_rows(dataset: &Dataset, query: &Query, cancel: &Cancellation) -> Re
             if r % 256 == 0 {
                 check_budget(cancel, deadline)?;
             }
-            if formatters
-                .iter()
-                .any(|fmt| fmt.matches_filter(r, &needle_lower))
-            {
+            if filter.matches(&formatters, r, cancel, deadline)? {
                 total = total.saturating_add(1);
             }
         }
@@ -1089,7 +802,7 @@ pub fn read_value(
         None
     };
 
-    let mut full_value: Option<String> = None;
+    let mut page = None;
     for_each_batch(
         dataset,
         &projection,
@@ -1101,37 +814,23 @@ pub fn read_value(
             if row_index >= base_row && row_index < base_row.saturating_add(num_rows) {
                 let local = (row_index - base_row) as usize;
                 let formatter = ColumnFormatter::new(batch.column(0));
-                full_value = Some(formatter.full(local));
+                page = Some(formatter.page(local, offset, cancel, deadline)?);
                 return Ok(false);
             }
             Ok(true)
         },
     )?;
 
-    let text = full_value.ok_or_else(|| anyhow!("Row {} is no longer available", row_index + 1))?;
-    let page_bytes = limits::TEXT_PAGE_BYTES as usize;
-    if offset >= text.len() {
-        return Ok((String::new(), false));
-    }
-    let start = floor_char_boundary(&text, offset);
-    let end_target = start.saturating_add(page_bytes).min(text.len());
-    let end = floor_char_boundary(&text, end_target);
-    let more = end < text.len();
-    Ok((text[start..end].to_owned(), more))
-}
-
-fn floor_char_boundary(s: &str, mut index: usize) -> usize {
-    index = index.min(s.len());
-    while index > 0 && !s.is_char_boundary(index) {
-        index -= 1;
-    }
-    index
+    page.ok_or_else(|| anyhow!("Row {} is no longer available", row_index + 1))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arrow_array::{Int64Array, ListArray, StringArray, StructArray, TimestampMicrosecondArray};
+    use arrow_array::{
+        ArrayRef, BinaryArray, Int64Array, ListArray, StringArray, StructArray,
+        TimestampMicrosecondArray,
+    };
     use arrow_ipc::writer::{FileWriter, StreamWriter};
     use arrow_schema::{Fields, Schema, TimeUnit};
     use parquet::arrow::ArrowWriter;
