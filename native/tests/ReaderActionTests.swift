@@ -193,6 +193,33 @@ func readerPDFControls() {
     }
     checkWidthFit(700); checkWidthFit(520); checkWidthFit(700)
     precondition(PDFUsageRecorder.events.count == recorded, "Initial and automatic width fitting are not user actions")
+
+    let continuous = PDFDocument()
+    let pageData = document.dataRepresentation()!
+    for index in 0..<5 {
+        continuous.insert(PDFDocument(data: pageData)!.page(at: 0)!, at: index)
+    }
+    widthPDF.document = continuous
+    widthPDF.fitInitialWidth()
+    checkWidthFit(700)
+    let widthScroll = widthPDF.documentView!.enclosingScrollView!
+    let widthClip = widthScroll.contentView
+    for zoom in [0.75, 1.5] {
+        widthPDF.goToFirstPage(nil)
+        widthPDF.fitInitialWidth()
+        widthPDF.layoutSubtreeIfNeeded()
+        let fitted = widthPDF.scaleFactor
+        let anchor = NSPoint(x: widthClip.bounds.midX, y: widthClip.bounds.midY)
+        NotificationCenter.default.post(name: NSScrollView.willStartLiveMagnifyNotification, object: widthScroll)
+        widthScroll.setMagnification(fitted * zoom, centeredAt: anchor)
+        let magnified = widthPDF.scaleFactor
+        precondition(abs(magnified - fitted) > 0.01, "The scroll view must apply the manual magnification")
+        widthPDF.go(to: continuous.page(at: 3)!)
+        widthPDF.needsLayout = true
+        widthPDF.layoutSubtreeIfNeeded()
+        precondition(widthPDF.currentPage === continuous.page(at: 3), "The reader must advance across pages")
+        precondition(abs(widthPDF.scaleFactor - magnified) < 0.0001, "Crossing pages and laying out must preserve native magnification")
+    }
     widthPDF.removeFromSuperview(); widthPDF.document = nil; window.close()
     print("PDF controls, scrolling, native search backend and shared Find overlay routing: passed")
 }

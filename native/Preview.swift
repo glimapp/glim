@@ -583,6 +583,7 @@ final class ReaderPDFView: PDFView {
     private var panGeneration: UInt64?
     private weak var panClip: NSClipView?
     private var pointerTracking: NSTrackingArea?
+    private weak var magnifyingScrollView: NSScrollView?
 
     private var pannableScroll: NSScrollView? {
         guard let content = documentView, let scroll = content.enclosingScrollView else { return nil }
@@ -700,7 +701,9 @@ final class ReaderPDFView: PDFView {
 
     override func layout() {
         super.layout()
-        if let scroll = documentView?.enclosingScrollView {
+        let scroll = documentView?.enclosingScrollView
+        observeMagnification(in: window == nil ? nil : scroll)
+        if let scroll = scroll {
             if !scroll.autohidesScrollers { scroll.autohidesScrollers = true }
             if scroll.scrollerStyle != .overlay { scroll.scrollerStyle = .overlay }
         }
@@ -761,12 +764,30 @@ final class ReaderPDFView: PDFView {
         maxScaleFactor = max(maxScaleFactor, target)
         scaleFactor = target
     }
-    override func zoomIn(_ sender: Any?) { ReaderTelemetry.record(2, 1, 0); fitting = nil; autoScales = false; super.zoomIn(sender) }
-    override func zoomOut(_ sender: Any?) { ReaderTelemetry.record(2, 2, 0); fitting = nil; autoScales = false; super.zoomOut(sender) }
-    override func magnify(with event: NSEvent) { fitting = nil; autoScales = false; super.magnify(with: event) }
+    @objc private func beginManualZoom() {
+        fitting = nil
+        if autoScales { autoScales = false }
+    }
+
+    private func observeMagnification(in scroll: NSScrollView?) {
+        guard magnifyingScrollView !== scroll else { return }
+        let center = NotificationCenter.default
+        center.removeObserver(self, name: NSScrollView.willStartLiveMagnifyNotification, object: nil)
+        magnifyingScrollView = scroll
+        // PDFKit's scroll view can recognize a pinch without calling PDFView.magnify.
+        if let scroll = scroll {
+            center.addObserver(self, selector: #selector(beginManualZoom),
+                               name: NSScrollView.willStartLiveMagnifyNotification, object: scroll)
+        }
+    }
+
+    override func zoomIn(_ sender: Any?) { ReaderTelemetry.record(2, 1, 0); beginManualZoom(); super.zoomIn(sender) }
+    override func zoomOut(_ sender: Any?) { ReaderTelemetry.record(2, 2, 0); beginManualZoom(); super.zoomOut(sender) }
+    override func magnify(with event: NSEvent) { beginManualZoom(); super.magnify(with: event) }
     private var contextMenuRouter: ReaderContextMenu?
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        observeMagnification(in: window == nil ? nil : documentView?.enclosingScrollView)
         NotificationCenter.default.removeObserver(self, name: .PDFViewPageChanged, object: self)
         if window != nil {
             NotificationCenter.default.addObserver(self, selector: #selector(fitPageChanged), name: .PDFViewPageChanged, object: self)
@@ -802,7 +823,7 @@ final class ReaderPDFView: PDFView {
         add("Previous page", #selector(PDFView.goToPreviousPage(_:)), enabled: canGoToPreviousPage)
         return menu
     }
-    @objc private func actualSize() { ReaderTelemetry.record(2, 39); fitting = nil; autoScales = false; scaleFactor = 1 }
+    @objc private func actualSize() { ReaderTelemetry.record(2, 39); beginManualZoom(); scaleFactor = 1 }
     @objc private func changeLayout(_ sender: NSMenuItem) { ReaderTelemetry.record(2, 12, value: UInt64(sender.tag));
         if let mode = PDFDisplayMode(rawValue: sender.tag) { displayMode = mode; needsLayout = true; refit() }
     }
