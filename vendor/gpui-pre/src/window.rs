@@ -1713,6 +1713,7 @@ impl Window {
         }));
         platform_window.on_request_frame(Box::new({
             let mut cx = cx.to_async();
+            let closed = closed.clone();
             let invalidator = invalidator.clone();
             let active = active.clone();
             let needs_present = needs_present.clone();
@@ -1720,6 +1721,10 @@ impl Window {
             let input_rate_tracker = input_rate_tracker.clone();
             let mut deferred_force_render = false;
             move |request_frame_options| {
+                // AppKit can deliver a queued frame after removing the window.
+                if closed.get() {
+                    return;
+                }
                 #[cfg(feature = "profiler")]
                 let (_foreground_turn, window_id) = {
                     let foreground_turn = profiler::journal::foreground_turn();
@@ -1826,6 +1831,9 @@ impl Window {
                             }
                         })
                         .log_err();
+                    if closed.get() {
+                        return;
+                    }
                 }
 
                 // Keep presenting if input was recently arriving at a high rate (>= 60fps).
@@ -1857,6 +1865,9 @@ impl Window {
                         .log_err();
                 }
 
+                if closed.get() {
+                    return;
+                }
                 handle
                     .update(&mut cx, |_, window, _| {
                         if window.invalidator.is_dirty()
@@ -1904,7 +1915,11 @@ impl Window {
         }));
         platform_window.on_resize(Box::new({
             let mut cx = cx.to_async();
+            let closed = closed.clone();
             move |_, _| {
+                if closed.get() {
+                    return;
+                }
                 handle
                     .update(&mut cx, |_, window, cx| window.bounds_changed(cx))
                     .log_err();
@@ -1944,7 +1959,11 @@ impl Window {
         }));
         platform_window.on_active_status_change(Box::new({
             let mut cx = cx.to_async();
+            let closed = closed.clone();
             move |active| {
+                if closed.get() {
+                    return;
+                }
                 handle
                     .update(&mut cx, |_, window, cx| {
                         window.active.set(active);

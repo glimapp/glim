@@ -390,6 +390,9 @@ impl Workspace {
             glim_services::telemetry::result("file_save", Some(&path), started, &result);
             match &result {
                 Ok(_) => log::info!("save complete file={}", path.display()),
+                Err(error) if error.is::<glim_services::work::Cancelled>() => {
+                    log::info!("save cancelled file={}", path.display());
+                }
                 Err(error) => log::error!("save failed file={} error={error:#}", path.display()),
             }
             (text, result)

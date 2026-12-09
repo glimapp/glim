@@ -134,6 +134,14 @@ fn read_content_with_phase(
             path.display(),
             started.elapsed().as_millis()
         ),
+        Err(error)
+            if matches!(phase, "restore" | "refresh")
+                && error
+                    .downcast_ref::<std::io::Error>()
+                    .is_some_and(|source| source.kind() == std::io::ErrorKind::NotFound) =>
+        {
+            log::info!("source unavailable during {phase} file={}", path.display());
+        }
         Err(error) => log::error!(
             "read failed file={} elapsed_ms={} error={error:#}",
             path.display(),

@@ -710,7 +710,7 @@ fn error_kind(message: &str) -> &'static str {
         .take(4096)
         .collect::<String>()
         .to_ascii_lowercase();
-    if value.contains("cancel") || value.contains("canceled") {
+    if value.contains("cancel") && !value.contains("file changed on disk") {
         "cancelled"
     } else if value.contains("permission") || value.contains("read-only") {
         "permission_denied"
