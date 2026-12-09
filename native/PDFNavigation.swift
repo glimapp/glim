@@ -6,6 +6,7 @@ final class PDFNavigation: NSView, NSOutlineViewDataSource, NSOutlineViewDelegat
 
     let button = ReaderActionButton(title: L("PDF Navigation"), target: nil, action: nil)
     private let reader: ReaderPDFView
+    private let defaultReaderBackground: NSColor
     private let panel = NSBox()
     private let modeLabels = [L("Contents"), L("Thumbnails")]
     private let modes = NSSegmentedControl()
@@ -19,7 +20,9 @@ final class PDFNavigation: NSView, NSOutlineViewDataSource, NSOutlineViewDelegat
 
     init(reader: ReaderPDFView) {
         self.reader = reader
+        defaultReaderBackground = reader.backgroundColor
         super.init(frame: .zero)
+        updateReaderBackground()
 
         button.target = self
         button.action = #selector(toggle)
@@ -113,6 +116,19 @@ final class PDFNavigation: NSView, NSOutlineViewDataSource, NSOutlineViewDelegat
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is unsupported") }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateReaderBackground()
+    }
+
+    private func updateReaderBackground() {
+        let appearances: [NSAppearance.Name] = [.aqua, .darkAqua, .accessibilityHighContrastAqua]
+        let white = 250.0 / 255.0
+        reader.backgroundColor = effectiveAppearance.bestMatch(from: appearances) == .aqua
+            ? NSColor(srgbRed: white, green: white, blue: white, alpha: 1)
+            : defaultReaderBackground
+    }
 
     override func layout() {
         super.layout()
