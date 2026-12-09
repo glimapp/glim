@@ -575,6 +575,7 @@ final class NativePreviewHost: NSView {
 // Build the PDF reading menu from public PDFKit actions. System text services
 // and browser/search integrations do not belong in this document context menu.
 final class ReaderPDFView: PDFView {
+    weak var navigationButton: ReaderActionButton?
     private enum Fit { case width, page }
     private var fitting: Fit?
     private var applyingFit = false
@@ -821,6 +822,12 @@ final class ReaderPDFView: PDFView {
         menu.addItem(.separator())
         add("Next page", #selector(PDFView.goToNextPage(_:)), enabled: canGoToNextPage)
         add("Previous page", #selector(PDFView.goToPreviousPage(_:)), enabled: canGoToPreviousPage)
+        if let button = navigationButton {
+            ReaderMenu.add(to: menu, title: button.toolTip ?? L("PDF Navigation"),
+                           enabled: button.isEnabled, checked: button.selection == true) { [weak button] in
+                button?.performClick(nil)
+            }
+        }
         return menu
     }
     @objc private func actualSize() { ReaderTelemetry.record(2, 39); beginManualZoom(); scaleFactor = 1 }
@@ -980,6 +987,7 @@ private struct PDFFileVersion: Equatable {
 final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     private var findBar: ReaderFindSession?
     private var pdfFind: PDFReaderFind?
+    private var pdfNavigation: PDFNavigation?
     var canFind: Bool { htmlPreview != nil || pdfFind != nil || wordPreview?.canFind == true }
     var findSession: ReaderFindSession? {
         if let html = htmlPreview { return html.findBar }
@@ -1158,8 +1166,14 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
                 search.search(query, sensitive: sensitive, backwards: backwards, changed: changed, completion: completion)
             }, cancel: { search.cancel() })
             findBar = find; toolbar.insertArrangedSubview(ReaderControl.find(find).view, at: 0)
-            content.addArrangedSubview(pdfView)
-            pdfView.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true
+            let navigation = PDFNavigation(reader: pdfView)
+            pdfNavigation = navigation
+            toolbar.addArrangedSubview(navigation.button)
+            content.addArrangedSubview(navigation)
+            NSLayoutConstraint.activate([
+                navigation.widthAnchor.constraint(equalTo: content.widthAnchor),
+                navigation.heightAnchor.constraint(equalTo: content.heightAnchor),
+            ])
             NotificationCenter.default.addObserver(self, selector: #selector(pageChanged), name: .PDFViewPageChanged, object: pdfView)
             pageChanged()
         } else {
@@ -1720,6 +1734,7 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
                         self.pdfView.go(to: page)
                     }
                 }
+                self.pdfNavigation?.reloadDocument()
                 self.pageChanged()
                 self.host.updateAccessibility()
                 self.finishPDFReload(.applied)

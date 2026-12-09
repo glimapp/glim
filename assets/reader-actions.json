@@ -72,6 +72,10 @@
       "group": "pages",
       "width": 28
     },
+    "pdf-navigation": {
+      "group": "pages",
+      "width": 28
+    },
     "copy-text": {
       "group": "export",
       "width": 28
@@ -431,6 +435,7 @@
       "@window"
     ],
     "pdf": [
+      "pdf-navigation",
       "@pages",
       "zoom-out",
       "zoom-in",

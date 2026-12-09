@@ -8,6 +8,7 @@ PreviewCopy.swift
 FloatingReaderToolbar.swift
 ReaderActions.swift
 ReaderFind.swift
+PDFNavigation.swift
 HTMLPreview.swift
 MarkdownExport.swift
 OpenAPIResources.swift
