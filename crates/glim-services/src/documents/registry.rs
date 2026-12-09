@@ -1,6 +1,6 @@
 use super::Content;
 use crate::{
-    archive, blender, books, drawio, executables, formats, media, opml, plist, preview,
+    archive, blender, books, columnar, drawio, executables, formats, media, opml, plist, preview,
     safetensors, sqlite, vector_formats, work::Cancellation, xmind,
 };
 use std::path::Path;
@@ -68,6 +68,11 @@ pub(super) const READERS: &[FormatReader] = &[
         id: "sqlite",
         accepts: |p| sqlite::supports(p) || sqlite::has_header(p),
         open: |p, _| Ok(Content::Sqlite(p.to_path_buf())),
+    },
+    FormatReader {
+        id: "columnar",
+        accepts: columnar::supports,
+        open: |p, _| Ok(Content::Columnar(p.to_path_buf())),
     },
     FormatReader {
         id: "native",

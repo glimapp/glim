@@ -11,6 +11,7 @@ pub enum FormatSet {
     Archive,
     ContainerReport,
     Sqlite,
+    Columnar,
     NativeMedia,
     NativeFont,
     NativeOffice,
@@ -100,6 +101,13 @@ impl FormatSet {
                 suffixes: &["db", "db3", "sqlite", "sqlite3", "s3db", "wal", "shm"],
                 #[rustfmt::skip]
                 tails: &["-wal", "-shm", "-journal"],
+                filename_suffix: false,
+            },
+            Self::Columnar => FormatRule {
+                #[rustfmt::skip]
+                suffixes: &["parquet", "arrow", "feather"],
+                #[rustfmt::skip]
+                tails: &[],
                 filename_suffix: false,
             },
             Self::NativeMedia => FormatRule {

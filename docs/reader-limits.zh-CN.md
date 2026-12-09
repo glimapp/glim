@@ -229,6 +229,20 @@
 | `sqlite.cache_kib` | 8,192 | KiB | 处理／内存预算 | SQLite 页缓存工作内存，较大的数据库继续从磁盘读取页面。 |
 | `sqlite.column_window` | 32 | columns | 分页，可继续访问 | 横向视口每次读取的列数，不限制总列数。 |
 
+## columnar
+
+| Key | 当前值 | 单位 | 超限效果 | 实际行为 |
+| --- | ---: | --- | --- | --- |
+| `columnar.input_bytes` | 取消 | bytes | 无应用层总量门槛 | 按需读取 Parquet 行组与 Arrow/Feather 记录批次，不设置应用文件大小门槛。 |
+| `columnar.rows` | 取消 | rows | 无应用层总量门槛 | 所有行均可通过分页访问，不设置应用总行数上限。 |
+| `columnar.columns` | 取消 | columns | 无应用层总量门槛 | 所有列均可通过列选择和横向虚拟化访问，不设置总列数上限。 |
+| `columnar.page_rows` | 500 | rows | 分页，可继续访问 | 每页缓冲的行数，与文件总大小无关；分页栏可浏览完整数据集。 |
+| `columnar.column_window` | 32 | columns | 分页，可继续访问 | 横向视口每次解码的列数，不限制总列数。 |
+| `columnar.batch_rows` | 4,096 | rows | 处理／内存预算 | 流式读取 Parquet 单批次解码行数上限，用于在扫描和筛选时限制活动内存。 |
+| `columnar.cell_chars` | 512 | characters | 处理／内存预算 | 仅控制表格单元格摘要长度；双击打开完整值分页或格式化嵌套结构。 |
+| `columnar.blob_bytes` | 16 | bytes | 处理／内存预算 | 仅控制二进制单元格摘要字节数；双击打开完整十六进制分页。 |
+| `columnar.query_seconds` | 10 | seconds | 超时 | 初始可取消分页／筛选扫描时间预算，重试可明确延长时间。 |
+
 ## markup
 
 | Key | 当前值 | 单位 | 超限效果 | 实际行为 |

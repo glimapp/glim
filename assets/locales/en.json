@@ -1008,5 +1008,12 @@
   "No rows": "No rows",
   "No matching tables or views": "No matching tables or views",
   "Views": "Views",
-  "Tables": "Tables"
+  "Tables": "Tables",
+  "Compression": "Compression",
+  "Created by": "Created by",
+  "Metadata": "Metadata",
+  "Parquet / Arrow": "Parquet / Arrow",
+  "Record batches": "Record batches",
+  "Row groups": "Row groups",
+  "nulls": "nulls"
 }

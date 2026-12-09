@@ -9,6 +9,7 @@ enum FormatCatalog {
         ("XML", ["xml"]),
         ("Source Code", ["rs", "py", "js", "jsx", "ts", "tsx", "c", "h", "cpp", "hpp", "go", "swift", "java", "kt", "rb", "php", "sh", "sql", "css"]),
         ("SQLite", ["sqlite", "sqlite3", "db", "db3"]),
+        ("Parquet / Arrow", ["parquet", "arrow", "feather"]),
         ("Fonts", ["ttf", "otf", "ttc", "otc", "dfont"]),
         ("PDF", ["pdf"]),
         ("Mind maps", ["xmind"]),
