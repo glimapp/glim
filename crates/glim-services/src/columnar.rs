@@ -1280,4 +1280,389 @@ mod tests {
         assert!(err.contains("Feather v1"));
         Ok(())
     }
+
+    fn build_rich_batch(start_id: i64, rows: usize) -> RecordBatch {
+        use arrow_array::{BooleanArray, Date32Array, Float64Array};
+        use std::collections::HashMap;
+
+        let struct_fields: Fields = vec![
+            Field::new("city", DataType::Utf8, true),
+            Field::new("zip", DataType::Int64, true),
+            Field::new("score", DataType::Float64, true),
+        ]
+        .into();
+
+        let mut schema_meta = HashMap::new();
+        schema_meta.insert("dataset".to_string(), "glim_columnar_demo".to_string());
+        schema_meta.insert("author".to_string(), "glim-test".to_string());
+
+        let schema = Arc::new(Schema::new_with_metadata(
+            vec![
+                Field::new("id", DataType::Int64, false),
+                Field::new("active", DataType::Boolean, true),
+                Field::new("amount", DataType::Float64, true),
+                Field::new("name", DataType::Utf8, true),
+                Field::new("note", DataType::Utf8, true),
+                Field::new("event_date", DataType::Date32, true),
+                Field::new(
+                    "created_at",
+                    DataType::Timestamp(TimeUnit::Microsecond, Some("UTC".into())),
+                    true,
+                ),
+                Field::new("profile", DataType::Struct(struct_fields.clone()), true),
+                Field::new(
+                    "tags",
+                    DataType::List(Arc::new(Field::new("item", DataType::Utf8, true))),
+                    true,
+                ),
+                Field::new("payload", DataType::Binary, true),
+            ],
+            schema_meta,
+        ));
+
+        let cities_pool = ["Tokyo", "Shanghai", "San Francisco", "Berlin", "Paris"];
+        let ids: Vec<i64> = (0..rows).map(|i| start_id + i as i64).collect();
+        let active: Vec<Option<bool>> = (0..rows)
+            .map(|i| if i % 7 == 0 { None } else { Some(i % 2 == 0) })
+            .collect();
+        let amount: Vec<Option<f64>> = (0..rows)
+            .map(|i| {
+                if i % 11 == 0 {
+                    None
+                } else {
+                    Some(((start_id + i as i64) as f64) * 1.25)
+                }
+            })
+            .collect();
+        let names: Vec<Option<String>> = (0..rows)
+            .map(|i| {
+                let id = start_id + i as i64;
+                if i % 9 == 0 {
+                    None
+                } else if i % 5 == 0 {
+                    Some(format!("用户_{id}"))
+                } else {
+                    Some(format!("user_{id}"))
+                }
+            })
+            .collect();
+        let long_note =
+            "Long text sample for detail inspection and truncation testing. ".repeat(15);
+        let notes: Vec<Option<String>> = (0..rows)
+            .map(|i| {
+                if i == 0 {
+                    Some(long_note.clone())
+                } else if i % 6 == 0 {
+                    None
+                } else {
+                    Some(format!("row {} summary", start_id + i as i64))
+                }
+            })
+            .collect();
+        let dates: Vec<Option<i32>> = (0..rows)
+            .map(|i| {
+                if i % 13 == 0 {
+                    None
+                } else {
+                    Some(19_700 + ((start_id + i as i64) % 365) as i32)
+                }
+            })
+            .collect();
+        let timestamps: Vec<Option<i64>> = (0..rows)
+            .map(|i| {
+                if i % 10 == 0 {
+                    None
+                } else {
+                    Some(1_700_000_000_000_000 + (start_id + i as i64) * 60_000_000)
+                }
+            })
+            .collect();
+        let city_vals: Vec<Option<&str>> = (0..rows)
+            .map(|i| {
+                if i % 8 == 0 {
+                    None
+                } else {
+                    Some(cities_pool[i % cities_pool.len()])
+                }
+            })
+            .collect();
+        let zip_vals: Vec<Option<i64>> = (0..rows)
+            .map(|i| {
+                if i % 8 == 0 {
+                    None
+                } else {
+                    Some(10000 + i as i64)
+                }
+            })
+            .collect();
+        let score_vals: Vec<Option<f64>> =
+            (0..rows).map(|i| Some((i % 100) as f64 / 10.0)).collect();
+        let profile = Arc::new(StructArray::new(
+            struct_fields,
+            vec![
+                Arc::new(StringArray::from(city_vals)),
+                Arc::new(Int64Array::from(zip_vals)),
+                Arc::new(Float64Array::from(score_vals)),
+            ],
+            None,
+        ));
+
+        let mut list_builder =
+            arrow_array::builder::ListBuilder::new(arrow_array::builder::StringBuilder::new());
+        for i in 0..rows {
+            if i % 5 == 0 {
+                list_builder.append(false);
+            } else {
+                list_builder.values().append_value("analytics");
+                list_builder
+                    .values()
+                    .append_value(if i % 2 == 0 { "prod" } else { "staging" });
+                list_builder.append(true);
+            }
+        }
+        let tags = Arc::new(list_builder.finish());
+
+        let binary_storage: Vec<Option<Vec<u8>>> = (0..rows)
+            .map(|i| {
+                if i % 4 == 0 {
+                    None
+                } else if i == 1 {
+                    Some((0u8..48u8).collect())
+                } else {
+                    Some(vec![0xca, 0xfe, (i & 0xff) as u8, ((i >> 8) & 0xff) as u8])
+                }
+            })
+            .collect();
+        let payload = Arc::new(BinaryArray::from_opt_vec(
+            binary_storage.iter().map(|v| v.as_deref()).collect(),
+        ));
+
+        RecordBatch::try_new(
+            schema,
+            vec![
+                Arc::new(Int64Array::from(ids)),
+                Arc::new(BooleanArray::from(active)),
+                Arc::new(Float64Array::from(amount)),
+                Arc::new(StringArray::from(names)),
+                Arc::new(StringArray::from(notes)),
+                Arc::new(Date32Array::from(dates)),
+                Arc::new(TimestampMicrosecondArray::from(timestamps).with_timezone("UTC")),
+                profile,
+                tags,
+                payload,
+            ],
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn tests_multi_row_group_paging_codecs_wide_columns_and_cancellation() -> Result<()> {
+        use parquet::basic::{BrotliLevel, Compression as PqCompression, GzipLevel, ZstdLevel};
+        use parquet::file::properties::WriterProperties;
+
+        let out_dir = std::env::var_os("GLIM_WRITE_SAMPLES_DIR").map(PathBuf::from);
+        let temp_dir = tempfile::tempdir()?;
+        let base_dir = if let Some(ref dir) = out_dir {
+            std::fs::create_dir_all(dir)?;
+            dir.clone()
+        } else {
+            temp_dir.path().to_path_buf()
+        };
+
+        let cancel = Cancellation::default();
+
+        // 1. Multi-row-group Zstd Parquet (5,200 rows across 6 row groups)
+        let multi_rg_path = base_dir.join("analytics_multi_rg.parquet");
+        {
+            let first = build_rich_batch(1, 900);
+            let props = WriterProperties::builder()
+                .set_compression(PqCompression::ZSTD(ZstdLevel::default()))
+                .set_created_by("glim-columnar-test-generator".into())
+                .build();
+            let file = File::create(&multi_rg_path)?;
+            let mut writer = ArrowWriter::try_new(file, first.schema(), Some(props))?;
+            writer.write(&first)?;
+            writer.flush()?;
+            for rg in 1..6 {
+                let start = (rg * 900 + 1) as i64;
+                let count = if rg == 5 { 700 } else { 900 };
+                writer.write(&build_rich_batch(start, count))?;
+                writer.flush()?;
+            }
+            writer.close()?;
+        }
+        let ds = open(&multi_rg_path, &cancel)?;
+        assert_eq!(ds.schema.row_count, Some(5200));
+        assert_eq!(ds.schema.batch_count, Some(6));
+        assert_eq!(ds.schema.compression, vec!["Zstd".to_string()]);
+        assert_eq!(
+            ds.schema.created_by.as_deref(),
+            Some("glim-columnar-test-generator")
+        );
+
+        // Verify page 0 (rows 0..500), cross-row-group page 5 (rows 2500..3000), and last page 10 (rows 5000..5200)
+        let mut query = Query::for_column_count(ds.schema.columns.len());
+        let p0 = read_page(&ds, &query, &cancel)?;
+        assert_eq!(p0.rows.len(), 500);
+        assert!(p0.more);
+        assert_eq!(p0.row_indices[0], 0);
+        assert!(p0.rows[0][4].ends_with('…')); // truncated long note
+        assert!(p0.rows[1][9].contains("…>")); // truncated 48-byte binary
+
+        query.page = 5;
+        let p5 = read_page(&ds, &query, &cancel)?;
+        assert_eq!(p5.rows.len(), 500);
+        assert!(p5.more);
+        assert_eq!(p5.row_indices[0], 2500);
+        assert_eq!(p5.rows[0][0], "2501");
+
+        query.page = 10;
+        let p10 = read_page(&ds, &query, &cancel)?;
+        assert_eq!(p10.rows.len(), 200);
+        assert!(!p10.more);
+        assert_eq!(p10.row_indices[199], 5199);
+        assert_eq!(p10.rows[199][0], "5200");
+
+        // Detail inspection of long text & binary hex
+        let (full_note, _) = read_value(&ds, 0, 4, 0, 5, &cancel)?;
+        assert!(full_note.len() > limits::COLUMNAR_CELL_CHARS);
+        let (full_hex, _) = read_value(&ds, 1, 9, 0, 5, &cancel)?;
+        assert!(full_hex.starts_with("Binary (48 bytes)"));
+
+        // Single-column filter across row groups (row 4505 has i=5 in rg 5 -> "用户_4506")
+        let mut filtered = Query::for_column_count(ds.schema.columns.len());
+        filtered.search = "用户_4506".into();
+        filtered.search_column = Some(3);
+        let fp = read_page(&ds, &filtered, &cancel)?;
+        assert_eq!(fp.rows.len(), 1);
+        assert_eq!(fp.row_indices, vec![4505]);
+        assert_eq!(count_rows(&ds, &filtered, &cancel)?, 1);
+
+        // Cancellation check
+        let (cancelled, guard) = Cancellation::task();
+        drop(guard);
+        assert!(read_page(&ds, &query, &cancelled).is_err());
+
+        // 2. Wide table (45 columns > COLUMNAR_COLUMN_WINDOW=32) with Snappy
+        let wide_path = base_dir.join("wide_table_45cols.parquet");
+        {
+            let fields: Vec<Field> = (0..45)
+                .map(|c| Field::new(format!("col_{c:02}"), DataType::Int64, false))
+                .collect();
+            let schema = Arc::new(Schema::new(fields));
+            let arrays: Vec<ArrayRef> = (0..45)
+                .map(|c| {
+                    Arc::new(Int64Array::from(
+                        (0..1200).map(|r| (r * 100 + c) as i64).collect::<Vec<_>>(),
+                    )) as ArrayRef
+                })
+                .collect();
+            let batch = RecordBatch::try_new(schema.clone(), arrays)?;
+            let props = WriterProperties::builder()
+                .set_compression(PqCompression::SNAPPY)
+                .build();
+            let file = File::create(&wide_path)?;
+            let mut writer = ArrowWriter::try_new(file, schema, Some(props))?;
+            writer.write(&batch)?;
+            writer.close()?;
+        }
+        let wide_ds = open(&wide_path, &cancel)?;
+        assert_eq!(wide_ds.schema.columns.len(), 45);
+        assert_eq!(wide_ds.schema.compression, vec!["Snappy".to_string()]);
+        let mut wide_q = Query::for_column_count(45);
+        wide_q.start_column = 32;
+        let wide_page = read_page(&wide_ds, &wide_q, &cancel)?;
+        assert_eq!(wide_page.start_column, 32);
+        assert_eq!(wide_page.rows[0].len(), 13); // columns 32..45
+        assert_eq!(wide_page.rows[0][0], "32");
+        assert_eq!(wide_page.rows[0][12], "44");
+
+        // Column subset selection
+        wide_q.selected_columns = vec![0, 15, 44];
+        wide_q.start_column = 0;
+        let sub_page = read_page(&wide_ds, &wide_q, &cancel)?;
+        assert_eq!(sub_page.rows[0].len(), 3);
+        assert_eq!(sub_page.rows[0][0], "0");
+        assert_eq!(sub_page.rows[0][1], "15");
+        assert_eq!(sub_page.rows[0][2], "44");
+
+        // 3. Verify all supported Parquet compression codecs decode cleanly
+        for (name, codec) in [
+            ("uncompressed", PqCompression::UNCOMPRESSED),
+            ("gzip", PqCompression::GZIP(GzipLevel::default())),
+            ("brotli", PqCompression::BROTLI(BrotliLevel::default())),
+            ("lz4_raw", PqCompression::LZ4_RAW),
+        ] {
+            let p = temp_dir.path().join(format!("codec_{name}.parquet"));
+            let batch = build_rich_batch(1, 20);
+            let props = WriterProperties::builder().set_compression(codec).build();
+            let file = File::create(&p)?;
+            let mut writer = ArrowWriter::try_new(file, batch.schema(), Some(props))?;
+            writer.write(&batch)?;
+            writer.close()?;
+            let codec_ds = open(&p, &cancel)?;
+            let page = read_page(
+                &codec_ds,
+                &Query::for_column_count(codec_ds.schema.columns.len()),
+                &cancel,
+            )?;
+            assert_eq!(page.rows.len(), 20);
+        }
+
+        // 4. Multi-batch Feather v2 (Arrow IPC File, 1,500 rows)
+        let feather_path = base_dir.join("events_v2.feather");
+        {
+            let b1 = build_rich_batch(1, 500);
+            let file = File::create(&feather_path)?;
+            let mut writer = FileWriter::try_new(file, &b1.schema())?;
+            writer.write(&b1)?;
+            writer.write(&build_rich_batch(501, 500))?;
+            writer.write(&build_rich_batch(1001, 500))?;
+            writer.finish()?;
+        }
+        let fds = open(&feather_path, &cancel)?;
+        assert_eq!(fds.schema.batch_count, Some(3));
+        assert_eq!(
+            count_rows(
+                &fds,
+                &Query::for_column_count(fds.schema.columns.len()),
+                &cancel
+            )?,
+            1500
+        );
+
+        // 5. Multi-batch Arrow IPC Stream (2,000 rows)
+        let stream_path = base_dir.join("metrics_stream.arrow");
+        {
+            let b1 = build_rich_batch(1, 500);
+            let file = File::create(&stream_path)?;
+            let mut writer = StreamWriter::try_new(file, &b1.schema())?;
+            writer.write(&b1)?;
+            writer.write(&build_rich_batch(501, 500))?;
+            writer.write(&build_rich_batch(1001, 500))?;
+            writer.write(&build_rich_batch(1501, 500))?;
+            writer.finish()?;
+        }
+        let sds = open(&stream_path, &cancel)?;
+        assert_eq!(
+            count_rows(
+                &sds,
+                &Query::for_column_count(sds.schema.columns.len()),
+                &cancel
+            )?,
+            2000
+        );
+
+        // 6. Error test fixtures (Feather v1 & truncated Parquet)
+        let legacy_path = base_dir.join("legacy_v1.feather");
+        std::fs::write(&legacy_path, b"FEA1\x00\x00\x00\x00FEA1")?;
+        assert!(open(&legacy_path, &cancel).is_err());
+
+        let corrupt_path = base_dir.join("corrupt_truncated.parquet");
+        std::fs::write(&corrupt_path, b"PAR1truncated-without-footer")?;
+        let corrupt_err = open(&corrupt_path, &cancel).err().unwrap().to_string();
+        assert!(corrupt_err.contains("PAR1"));
+
+        Ok(())
+    }
 }
