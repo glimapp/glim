@@ -27,6 +27,9 @@ final class PDFNavigation: NSView, NSOutlineViewDataSource, NSOutlineViewDelegat
         button.target = self
         button.action = #selector(toggle)
         button.selection = false
+        // ReaderActionButton already draws selection. AppKit otherwise dims the
+        // unselected symbol even when the button is enabled.
+        (button.cell as? NSButtonCell)?.showsStateBy = []
         button.isEnabled = (reader.document?.pageCount ?? 0) > 0
         button.readerAction("pdf-navigation")
         reader.navigationButton = button

@@ -73,7 +73,7 @@
       "width": 28
     },
     "pdf-navigation": {
-      "group": "pages",
+      "group": "window",
       "width": 28
     },
     "copy-text": {
@@ -435,7 +435,6 @@
       "@window"
     ],
     "pdf": [
-      "pdf-navigation",
       "@pages",
       "zoom-out",
       "zoom-in",
@@ -443,6 +442,7 @@
       "@find",
       "slideshow",
       "@copy",
+      "pdf-navigation",
       "@window"
     ],
     "word": [
