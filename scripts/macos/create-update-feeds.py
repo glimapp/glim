@@ -45,7 +45,8 @@ def validate_bundle(archive, stage, version, arch, public_key):
         with info_path.open('rb') as file:
             info = plistlib.load(file)
         required = {
-            'CFBundleIdentifier': 'io.github.jony4.glimpse',
+            'CFBundleIdentifier': 'io.github.glimapp.glim',
+            'SUDefaultsDomain': 'io.github.jony4.glimpse',
             'CFBundleShortVersionString': version,
             'GlimUpdatesEnabled': True,
             'SUPublicEDKey': public_key.strip(),

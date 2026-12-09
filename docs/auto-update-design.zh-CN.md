@@ -31,7 +31,7 @@ https://github.com/glimapp/glim/releases/latest/download/appcast-macos-arm64.xml
 https://github.com/glimapp/glim/releases/latest/download/appcast-macos-x86_64.xml
 ```
 
-安装条目指向具体 tag 的 `Glim-<version>-macos-<arch>.dmg`，不使用可变 latest 安装包。显示版本是 `CFBundleShortVersionString`，Sparkle 排序使用严格递增的 `CFBundleVersion`。保留 `io.github.jony4.glimpse` 身份；客户端不需要 GitHub Token 或 Releases API 查询。
+安装条目指向具体 tag 的 `Glim-<version>-macos-<arch>.dmg`。显示版本取自 `CFBundleShortVersionString`，Sparkle 按严格递增的 `CFBundleVersion` 排序。主应用标识符为 `io.github.glimapp.glim`，安装名称沿用 `Glim.app`，通过 `SUDefaultsDomain` 读取 `io.github.jony4.glimpse` 中已有的 Sparkle 设置。如果 Sparkle 无法匹配手动改名的 Glim 副本，可以用 DMG 中的 `Glim.app` 替换。客户端访问更新源无需 GitHub Token 或 Releases API 查询。
 
 ## 信任与签名
 

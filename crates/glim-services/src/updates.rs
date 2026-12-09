@@ -58,7 +58,10 @@ fn prepare_backup_at(bundle: &Path, backups: &Path) -> Result<PathBuf> {
         .output()?;
     ensure!(
         identity.status.success()
-            && String::from_utf8_lossy(&identity.stdout).trim() == "io.github.jony4.glimpse",
+            && matches!(
+                String::from_utf8_lossy(&identity.stdout).trim(),
+                "io.github.glimapp.glim" | "io.github.jony4.glimpse"
+            ),
         "Unexpected application identity"
     );
     run(std::process::Command::new("/usr/bin/codesign")

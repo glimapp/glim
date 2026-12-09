@@ -38,6 +38,10 @@ func localizeMenu(_ menu: NSMenu) {
     }
 }
 
+private func isGlimBundle(_ identifier: String?) -> Bool {
+    identifier == "io.github.glimapp.glim" || identifier == "io.github.jony4.glimpse"
+}
+
 // Default handlers change only after a selection and explicit confirmation.
 final class AssociationWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate {
     let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 860), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
@@ -53,7 +57,7 @@ final class AssociationWindow: NSObject, NSWindowDelegate, NSTableViewDataSource
     init(bundleURL: URL) throws {
         self.bundleURL = bundleURL
         guard let bundle = Bundle(url: bundleURL), let identifier = bundle.bundleIdentifier,
-              identifier == "io.github.jony4.glimpse" else { throw NSError(domain: "Glim", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot identify the installed Glim app."]) }
+              isGlimBundle(identifier) else { throw NSError(domain: "Glim", code: 1, userInfo: [NSLocalizedDescriptionKey: "Cannot identify the installed Glim app."]) }
         self.identifier = identifier
         super.init()
         window.title = L("Default File Types — Glim"); window.minSize = NSSize(width: 760, height: 420); window.delegate = self; window.isReleasedWhenClosed = false
@@ -157,7 +161,7 @@ final class AssociationWindow: NSObject, NSWindowDelegate, NSTableViewDataSource
                 destination = old
             } else {
                 destination = identifier
-                if let current = current, current != identifier { previous[type] = current }
+                if let current = current, !isGlimBundle(current) { previous[type] = current }
             }
             let result = LSSetDefaultRoleHandlerForContentType(type as CFString, .all, destination as CFString)
             if result == noErr && handler(type) == destination { done += 1; if restore { previous.removeValue(forKey: type) } }
@@ -1386,7 +1390,7 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
         return copy.controls(includeRecognition: !spreadsheet)
     }
     private func isGlim(_ application: URL) -> Bool {
-        Bundle(url: application)?.bundleIdentifier == "io.github.jony4.glimpse"
+        isGlimBundle(Bundle(url: application)?.bundleIdentifier)
     }
     private func externalOpenButton() -> NSButton {
         return button(L("Open with Another App"), #selector(openOfficeExternally(_:))).readerAction("external-open")

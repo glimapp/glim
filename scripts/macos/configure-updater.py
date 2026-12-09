@@ -35,6 +35,8 @@ if enabled:
         'LSMinimumSystemVersion': max(minimums, key=lambda v: tuple(map(int, v.split('.')))),
         'SUFeedURL': f'https://github.com/glimapp/glim/releases/latest/download/appcast-macos-{arch}.xml',
         'SUPublicEDKey': public,
+        # Read the existing Sparkle preferences after the app identity changes.
+        'SUDefaultsDomain': 'io.github.jony4.glimpse',
         'SUEnableAutomaticChecks': True,
         'SUScheduledCheckInterval': 3600,
         'SUAutomaticallyUpdate': True,

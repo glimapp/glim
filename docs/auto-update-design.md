@@ -31,7 +31,7 @@ https://github.com/glimapp/glim/releases/latest/download/appcast-macos-arm64.xml
 https://github.com/glimapp/glim/releases/latest/download/appcast-macos-x86_64.xml
 ```
 
-Enclosures point to a specific tag's `Glim-<version>-macos-<arch>.dmg`, not a mutable latest installer. Display versions use `CFBundleShortVersionString`; Sparkle ordering uses strictly increasing `CFBundleVersion`. The bundle identifier remains `io.github.jony4.glimpse`. Clients need no GitHub token or GitHub Releases API query.
+Enclosures point to a specific tag's `Glim-<version>-macos-<arch>.dmg`. The display version comes from `CFBundleShortVersionString`, and Sparkle orders updates by the strictly increasing `CFBundleVersion`. The main bundle uses `io.github.glimapp.glim`. It keeps the installed name `Glim.app` and uses `SUDefaultsDomain` to read existing Sparkle settings from `io.github.jony4.glimpse`. If Sparkle cannot find a matching bundle for a renamed copy of Glim, replace that copy with `Glim.app` from the DMG. Clients access the feed without a GitHub token or Releases API query.
 
 ## Trust and signing
 

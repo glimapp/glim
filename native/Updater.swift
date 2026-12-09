@@ -115,7 +115,7 @@ final class GlimUpdater: NSObject, SPUUserDriver, SPUUpdaterDelegate {
         #if GLIM_UPDATER_TESTING
         if identity?.hasPrefix("io.github.neopanic.glim.updater-test.") == true { return true }
         #endif
-        return identity == "io.github.jony4.glimpse"
+        return identity == "io.github.glimapp.glim" || identity == "io.github.jony4.glimpse"
     }
     static func validFeed(_ url: String) -> Bool {
         let feeds = ["arm64", "x86_64"].map { "https://github.com/glimapp/glim/releases/latest/download/appcast-macos-\($0).xml" }
