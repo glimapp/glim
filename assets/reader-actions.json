@@ -363,6 +363,16 @@
       "status",
       "@window"
     ],
+    "columnar": [
+      "first",
+      "previous",
+      "page-input",
+      "page-status",
+      "next",
+      "last",
+      "status",
+      "@window"
+    ],
     "paged": [
       "@mode",
       "@find",
