@@ -73,6 +73,7 @@ fn main() {
     println!("cargo:rerun-if-changed=../../native/FloatingReaderToolbar.swift");
     println!("cargo:rerun-if-changed=../../native/ReaderActions.swift");
     println!("cargo:rerun-if-changed=../../native/ReaderFind.swift");
+    println!("cargo:rerun-if-changed=../../native/PDFNavigation.swift");
     println!("cargo:rerun-if-changed=../../native/HTMLPreview.swift");
     println!("cargo:rerun-if-changed=../../native/OpenAPIResources.swift");
     println!("cargo:rerun-if-changed=../../native/OpenAPIViewer.html");
@@ -142,6 +143,7 @@ fn main() {
             "../../native/FloatingReaderToolbar.swift",
             "../../native/ReaderActions.swift",
             "../../native/ReaderFind.swift",
+            "../../native/PDFNavigation.swift",
             "../../native/HTMLPreview.swift",
             "../../native/OpenAPIResources.swift",
         ])
