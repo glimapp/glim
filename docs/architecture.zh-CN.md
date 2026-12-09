@@ -469,7 +469,7 @@ SQLite 自动刷新对比创建私有快照时记录的主库、WAL 和回滚日
 
 主工作区维护 GPUI macOS 后端，支持 Apple Silicon 与 Intel，快捷键使用 ⌘。Swift 提供原生预览与默认文件类型设置；图表使用系统 WebKit。应用与服务的 Windows 分支已移除；构建脚本明确拒绝非 macOS 目标。
 
-macOS 主应用使用 `io.github.glimapp.glim`。文件关联设置和外部打开检查同时识别旧标识符 `io.github.jony4.glimpse`。如果 macOS 仍将某种文件类型关联到旧标识符，可在 Glim 的默认文件类型设置里重新选择。偏好位于 `~/Library/Application Support/Glim`，在已实现的位置兼容旧 Glimpse 路径。语言字典内嵌，文档正文与技术诊断保留原文。每个文档主题都有英文与简体中文对应页。
+macOS 主应用使用 `io.github.glimapp.glim`。文件关联设置和外部打开检查同时识别旧标识符 `io.github.jony4.glimpse`。如果 macOS 仍将某种文件类型关联到旧标识符，可在 Finder 的「显示简介 → 打开方式」中选择已安装的 Glim，再点「全部更改」。偏好位于 `~/Library/Application Support/Glim`，在已实现的位置兼容旧 Glimpse 路径。语言字典内嵌，文档正文与技术诊断保留原文。每个文档主题都有英文与简体中文对应页。
 
 `glim-core/update` 定义快照、模式、活动检查和会话值；`services/updates` 校验／复制备份并写入／消费有界检查点；`app/updates` 持有单一全局 `UpdateState`、任务、编辑锁和退出世代检查；`views/updates` 展示复用的居中窗口。菜单／关于／标题栏共用状态。退出准备期间收到 Finder 打开请求会撤回授权并保留文件请求。
 
