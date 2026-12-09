@@ -104,6 +104,13 @@
         "-journal"
       ]
     },
+    "Columnar": {
+      "suffixes": [
+        "parquet",
+        "arrow",
+        "feather"
+      ]
+    },
     "NativeMedia": {
       "suffixes": [
         "mp3",
@@ -542,6 +549,13 @@
       "probe": "any-file"
     },
     {
+      "id": "columnar",
+      "sets": [
+        "Columnar"
+      ],
+      "probe": "none"
+    },
+    {
       "id": "native",
       "sets": [
         "NativeMedia",
@@ -645,6 +659,14 @@
         "sqlite3",
         "db",
         "db3"
+      ]
+    },
+    {
+      "name": "Parquet / Arrow",
+      "extensions": [
+        "parquet",
+        "arrow",
+        "feather"
       ]
     },
     {
@@ -914,6 +936,9 @@
         "ppt",
         "pptx",
         "safetensors",
+        "parquet",
+        "arrow",
+        "feather",
         "db",
         "db3",
         "sqlite",
@@ -948,6 +973,10 @@
   ],
   "icon_fallbacks": {
     "ar": {
+      "dark": "file",
+      "light": "file"
+    },
+    "arrow": {
       "dark": "file",
       "light": "file"
     },

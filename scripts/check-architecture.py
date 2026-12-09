@@ -63,7 +63,7 @@ for path in sorted((ROOT / 'crates/glim-app/src/views/workspace').rglob('*.rs'))
 reader_root = ROOT / 'crates/glim-app/src/views/reader'
 presentations = [reader_root / name for name in (
     'contract.rs', 'controls.rs', 'archive/view.rs', 'opml.rs', 'xmind.rs', 'json/view.rs', 'csv/view.rs',
-    'sqlite/view.rs', 'books/view.rs')]
+    'sqlite/view.rs', 'columnar/view.rs', 'books/view.rs')]
 presentations.append(reader_root.parent / 'minimap/geometry.rs')
 for path in presentations:
     source = path.read_text()

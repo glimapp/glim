@@ -72,6 +72,11 @@ serde = { version = "1", features = ["derive"] }
 roxmltree = "0.21"
 encoding_rs = "0.8"
 rusqlite = { version = "=0.37.0", default-features = false, features = ["hooks"] }
+arrow-array = "=60.2.0"
+arrow-cast = { version = "=60.2.0", default-features = false }
+arrow-ipc = { version = "=60.2.0", default-features = false, features = ["lz4", "zstd"] }
+arrow-schema = "=60.2.0"
+parquet = { version = "=60.2.0", default-features = false, features = ["arrow", "snap", "brotli", "flate2-zlib-rs", "lz4", "zstd", "base64", "simdutf8"] }
 
 [lints]
 workspace = true

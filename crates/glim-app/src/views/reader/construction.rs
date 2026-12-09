@@ -54,6 +54,7 @@ impl Reader {
             Content::Opml(d) => Reader::from_opml(d, cx),
             Content::Book(d) => Reader::from_book(d, window, cx),
             Content::Sqlite(path) => Reader::from_sqlite(path, window, cx),
+            Content::Columnar(path) => Reader::from_columnar(path, window, cx),
             Content::Native(path, folder, shuffle) => {
                 Reader::from_native_playback(path, folder, shuffle, autoplay, cx)
             }
@@ -148,6 +149,18 @@ impl Reader {
             structured_controls: None,
             projection: None,
             renderer: Renderer::entity(cx.new(|cx| sqlite::SqliteReader::new(path, window, cx))),
+        }
+    }
+    pub fn from_columnar(path: PathBuf, window: &mut Window, cx: &mut App) -> Self {
+        Self {
+            active: std::cell::Cell::new(None),
+            title: path.display().to_string().into(),
+            document: DocumentSession::new(path.clone(), ContentSnapshot::Untracked),
+            structured_controls: None,
+            projection: None,
+            renderer: Renderer::entity(
+                cx.new(|cx| columnar::ColumnarReader::new(path, window, cx)),
+            ),
         }
     }
     pub(super) fn from_native_playback(

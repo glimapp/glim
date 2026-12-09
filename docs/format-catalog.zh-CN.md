@@ -17,6 +17,7 @@
 | `aif` | native | — | plain | — | — | audio / audio |
 | `aiff` | native | — | plain | Audio | ✓ | audio / audio |
 | `ar` | archive | — | plain | Archives | ✓ | file / file |
+| `arrow` | columnar | — | plain | Parquet / Arrow | ✓ | file / file |
 | `astro` | text / bytes | — | astro | — | — | astro / astro |
 | `bash` | text / bytes | — | bash | — | — | console / console |
 | `bazel` | text / bytes | — | python | — | — | bazel / bazel |
@@ -66,6 +67,7 @@
 | `exs` | text / bytes | — | elixir | — | — | elixir / elixir |
 | `fb2` | book | — | plain | Ebooks | ✓ | file / file |
 | `fb2.zip` | book, archive, container-report | — | plain | — | — | zip / zip |
+| `feather` | columnar | — | plain | Parquet / Arrow | ✓ | database / database |
 | `flac` | native | — | plain | Audio | ✓ | audio / audio |
 | `frag` | text / bytes | — | c | — | — | shader / shader |
 | `gemspec` | text / bytes | — | ruby | — | — | ruby / ruby |
@@ -152,6 +154,7 @@
 | `otc` | native | — | plain | Fonts | ✓ | font / font |
 | `otf` | native | — | plain | Fonts | ✓ | font / font |
 | `pages` | native | — | plain | Pages | ✓ | word / word |
+| `parquet` | columnar | — | plain | Parquet / Arrow | ✓ | database / database |
 | `pcss` | text / bytes | — | css | — | — | postcss / postcss |
 | `pdf` | native | — | plain | PDF | ✓ | pdf / pdf |
 | `php` | text / bytes | — | php | Source Code | ✓ | php / php |

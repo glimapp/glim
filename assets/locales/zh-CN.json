@@ -1008,5 +1008,12 @@
   "No rows": "没有数据行",
   "No matching tables or views": "没有匹配的表或视图",
   "Views": "视图",
-  "Tables": "表"
+  "Tables": "表",
+  "Compression": "压缩",
+  "Created by": "创建工具",
+  "Metadata": "元数据",
+  "Parquet / Arrow": "Parquet / Arrow",
+  "Record batches": "记录批次",
+  "Row groups": "行组",
+  "nulls": "空值"
 }

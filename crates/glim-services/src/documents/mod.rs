@@ -57,6 +57,7 @@ pub enum Content {
     Book(crate::books::Book),
     Native(PathBuf, bool, bool),
     Sqlite(PathBuf),
+    Columnar(PathBuf),
     Unavailable(PathBuf, ReadFailure),
 }
 impl Content {
@@ -71,7 +72,9 @@ impl Content {
             Self::XMind(d) => &d.path,
             Self::Opml(d) => &d.path,
             Self::Book(d) => &d.path,
-            Self::Native(p, ..) | Self::Sqlite(p) | Self::Unavailable(p, _) => p,
+            Self::Native(p, ..) | Self::Sqlite(p) | Self::Columnar(p) | Self::Unavailable(p, _) => {
+                p
+            }
         }
     }
     pub fn matches_snapshot(&self, snapshot: &glim_core::ContentSnapshot) -> bool {

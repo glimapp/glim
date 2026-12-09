@@ -229,6 +229,20 @@ This page is generated from the same policy. After editing it, run `python3 scri
 | `sqlite.cache_kib` | 8,192 | KiB | budget | SQLite page-cache working memory; larger databases read further pages from disk. |
 | `sqlite.column_window` | 32 | columns | page | Columns fetched per horizontal viewport window, without a total column limit. |
 
+## columnar
+
+| Key | Value | Unit | Effect | Behavior |
+| --- | ---: | --- | --- | --- |
+| `columnar.input_bytes` | None | bytes | unlimited | Read Parquet row groups and Arrow/Feather record batches on demand without an application file-size gate. |
+| `columnar.rows` | None | rows | unlimited | All rows remain accessible through paginated reading without an application row-count cap. |
+| `columnar.columns` | None | columns | unlimited | All columns remain accessible through column selection and horizontal virtualization. |
+| `columnar.page_rows` | 500 | rows | page | Rows buffered per table page, independent of total file size; pagination navigates the full dataset. |
+| `columnar.column_window` | 32 | columns | page | Columns decoded per horizontal viewport window, without a total column limit. |
+| `columnar.batch_rows` | 4,096 | rows | budget | Maximum rows decoded per streaming Parquet batch to bound active memory during scanning and filtering. |
+| `columnar.cell_chars` | 512 | characters | budget | Visible cell summary excerpt; double-click opens the complete paged value or formatted nested structure. |
+| `columnar.blob_bytes` | 16 | bytes | budget | Visible binary cell summary excerpt; double-click opens the complete paged hex dump. |
+| `columnar.query_seconds` | 10 | seconds | timeout | Initial cancellable page/filter scan time allowance; Retry explicitly extends it. |
+
 ## markup
 
 | Key | Value | Unit | Effect | Behavior |

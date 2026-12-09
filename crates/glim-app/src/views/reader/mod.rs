@@ -5,6 +5,7 @@ pub(crate) use books::{
     BookContents, BookNextChapter, BookNextPage, BookPreviousChapter, BookPreviousPage,
 };
 mod boundary;
+mod columnar;
 mod construction;
 mod contract;
 pub(crate) mod controls;
