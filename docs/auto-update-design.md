@@ -63,7 +63,7 @@ flowchart LR
     F --> G[Optional relaunch and tab recovery]
 ```
 
-`app/updates` is the shared coordinator. Before approving an install/quit continuation it checks all registered workspaces for unsaved changes, saves and file loading; freezes editing and file writes; waits for pending preference writes; rechecks the backup; and persists a bounded session checkpoint. Failure keeps the old app and restores interaction. A new Finder open invalidates the pending exit generation and retains the file request.
+`app/updates` is the shared coordinator. Before approving an install/quit continuation it checks all registered workspaces for unsaved changes, saves and file loading; freezes editing and file writes; waits for pending preference writes; prepares and verifies the recovery backup; and persists a bounded session checkpoint. Failure keeps the old app and restores interaction. A new Finder open invalidates the pending exit generation and retains the file request.
 
 `SPUUserDriver` handles native status/choices; Rust owns work approval. The bridge adds the missing `applicationShouldTerminate:` method to the fixed GPUI delegate without replacing its identity or lifecycle methods. An incompatible existing termination contract disables the updater. Non-cancellable final quit cleanup is not used as an approval gate.
 
@@ -71,7 +71,7 @@ Sparkle owns extraction, installation, permission prompts, bundle replacement an
 
 ## Backup and one-time recovery
 
-A complete signed bundle backup is prepared in the background before update activity starts. The backup is a content-fingerprint-named ZIP plus a SHA-256 receipt under `~/Library/Application Support/Glim/UpdateBackups/`. The signature is checked before copying and the receipt checked again before install approval. User documents and preferences are not part of the app backup. Existing matching verified backups are reusable. Preparation is serialized with an OS lock and retains only one verified archive/receipt pair, pruning previous app-owned archives only after a replacement is complete and verified.
+When an install or install-on-quit is approved, Glim prepares a complete signed bundle backup in the background. The backup is a content-fingerprint-named ZIP plus a SHA-256 receipt under `~/Library/Application Support/Glim/UpdateBackups/`. Glim checks the bundle signature before copying and verifies the archive against the receipt before allowing installation. User documents and preferences are not part of the app backup. Existing matching verified backups are reusable. Preparation is serialized with an OS lock and retains only one verified archive/receipt pair, pruning previous app-owned archives only after a replacement is complete and verified. On launch after an update or interruption, Glim removes abandoned staging directories and orphaned receipts under the same lock. The retained archive is the last verified recovery copy.
 
 The one-time session stores workspace roots, file/playlist tabs, order, active tab and supported preview modes. It contains no unsaved document text. Restored media is paused; document scroll positions and media timestamps are not a complete persistent session feature.
 

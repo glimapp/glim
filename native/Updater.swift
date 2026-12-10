@@ -61,8 +61,8 @@ final class GlimUpdater: NSObject, SPUUserDriver, SPUUpdaterDelegate {
             return
         }
         configured = true
-        phase = "preparing"
-        message = "Preparing a recovery backup…"
+        phase = "idle"
+        message = ""
         updater = SPUUpdater(hostBundle: host, applicationBundle: host, userDriver: self, delegate: self)
     }
     // GPUI owns the NSApplication delegate. Add only the missing cancellation

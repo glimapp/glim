@@ -16,7 +16,7 @@
 
 ## 备份能恢复什么？
 
-更新前保留一组已验证的 Glim 应用包 ZIP 和校验回执，位于 `~/Library/Application Support/Glim/UpdateBackups/`。它用于手动恢复应用版本，不包含用户文档和偏好的完整备份。新版本崩溃后不会自动按健康检查降级。
+更新前保留一组已验证的 Glim 应用包 ZIP 和校验回执，位于 `~/Library/Application Support/Glim/UpdateBackups/`。重启后自动清理遗留的暂存文件和孤立的校验回执。已验证的备份用于手动恢复应用版本，不包含用户文档和偏好的完整备份。新版本崩溃后不会自动按健康检查降级。
 
 ## 更新失败会怎样？
 

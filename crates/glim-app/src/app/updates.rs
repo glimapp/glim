@@ -14,15 +14,12 @@ pub(crate) struct UpdateState {
     pub message: Option<String>,
     pub preparing: bool,
     pub exiting: bool,
-    pub backup: Option<PathBuf>,
     #[cfg(feature = "macos-updater")]
     native: Option<super::updater_bridge::NativeUpdater>,
     _poll: Option<Task<()>>,
-    preparation: Option<Task<()>>,
     exit_task: Option<Task<()>>,
     startup: Option<Task<()>>,
     exit_started: Option<std::time::Instant>,
-    pending_check: bool,
     manual_check: bool,
     maintenance: Option<Task<()>>,
     exit_generation: u64,
@@ -110,7 +107,15 @@ impl UpdateState {
                 cx.defer(super::request_quit);
             }
             if cancelled {
-                self.clear_checkpoint(None, cx);
+                let pending = self.exit_task.take();
+                if self.exiting && self.preparing {
+                    self.exit_generation += 1;
+                    self.exiting = false;
+                    self.preparing = false;
+                    self.exit_started = None;
+                    set_locked(false, cx);
+                }
+                self.clear_checkpoint(pending, cx);
             }
             if self.exiting && !self.preparing && !self.snapshot.exit_requested {
                 self.exiting = false;
@@ -159,51 +164,8 @@ impl UpdateState {
             }
         }));
     }
-    fn prepare(&mut self, cx: &mut Context<Self>) {
-        if !self.snapshot.enabled || self.preparing || self.backup.is_some() {
-            return;
-        }
-        self.preparing = true;
-        self.message = None;
-        let path = self.snapshot.bundle_path.clone();
-        let work = cx
-            .background_executor()
-            .spawn(async move { glim_services::updates::prepare_backup(&path) });
-        self.preparation = Some(cx.spawn(async move |state, cx| {
-            let result = work.await;
-            let _ = state.update(cx, |state, cx| {
-                state.preparing = false;
-                match result {
-                    Ok(path) => {
-                        state.backup = Some(path);
-                        if state.pending_check {
-                            state.pending_check = false;
-                            state.command("check");
-                        } else {
-                            state.command("start");
-                        }
-                        state.refresh(cx);
-                    }
-                    Err(error) => {
-                        state.manual_check = false;
-                        state.pending_check = false;
-                        state.message = Some(format!("Cannot prepare update backup: {error:#}"));
-                    }
-                }
-                cx.notify();
-                cx.refresh_windows();
-                cx.defer(super::menus::update);
-            });
-        }));
-        cx.notify();
-    }
     fn prepare_exit(&mut self, relaunch: bool, cx: &mut Context<Self>) {
         if self.exiting || self.preparing {
-            return;
-        }
-        if self.backup.is_none() {
-            self.message = Some("A verified recovery backup is required before updating.".into());
-            cx.notify();
             return;
         }
         if relaunch && !self.snapshot.can_install && !self.snapshot.needs_install_approval {
@@ -305,7 +267,7 @@ impl UpdateState {
         {
             writes.push(task);
         }
-        let backup = self.backup.clone().expect("Backup checked above");
+        let bundle = self.snapshot.bundle_path.clone();
         self.exit_task = Some(cx.spawn(async move |state, cx| {
             for task in writes {
                 task.await;
@@ -313,7 +275,7 @@ impl UpdateState {
             let result = cx
                 .background_executor()
                 .spawn(async move {
-                    glim_services::updates::verify_backup(&backup)?;
+                    glim_services::updates::prepare_backup(&bundle)?;
                     glim_services::updates::save_session(&session)
                 })
                 .await;
@@ -325,7 +287,6 @@ impl UpdateState {
                 state.exit_started = Some(std::time::Instant::now());
                 if let Err(error) = result {
                     state.message = Some(format!("Cannot prepare update installation: {error:#}"));
-                    state.backup = None;
                     state.exiting = false;
                     set_locked(false, cx);
                 } else if relaunch {
@@ -388,15 +349,12 @@ pub(crate) fn init(cx: &mut App) {
         message: None,
         preparing: false,
         exiting: false,
-        backup: None,
         #[cfg(feature = "macos-updater")]
         native: Some(native),
         _poll: None,
-        preparation: None,
         exit_task: None,
         startup: None,
         exit_started: None,
-        pending_check: false,
         manual_check: false,
         maintenance: None,
         exit_generation: 0,
@@ -430,7 +388,8 @@ pub(crate) fn init(cx: &mut App) {
                     }
                 }
             }));
-            state.prepare(cx);
+            state.command("start");
+            state.refresh(cx);
         }
     });
 }
@@ -558,13 +517,8 @@ pub(crate) fn command(command: &str, cx: &mut App) {
             state.manual_check = true;
         }
         state.message = None;
-        if state.backup.is_none() {
-            state.pending_check |= command == "check";
-            state.prepare(cx);
-        } else {
-            state.command(command);
-            state.refresh(cx);
-        }
+        state.command(command);
+        state.refresh(cx);
         cx.notify();
         cx.refresh_windows();
         cx.defer(super::menus::update);
@@ -646,6 +600,13 @@ fn set_locked(locked: bool, cx: &mut App) {
 
 pub(crate) fn start_application(path: Option<PathBuf>, urls: Vec<String>, cx: &mut App) {
     let Some(state) = state(cx) else { return };
+    cx.background_executor()
+        .spawn(async {
+            if let Err(error) = glim_services::updates::clean_up_backups() {
+                log::warn!("Cannot clean up update backups: {error:#}");
+            }
+        })
+        .detach();
     let build = state.read(cx).snapshot.current_build.clone();
     let work = cx.background_executor().spawn(async move {
         if build.is_empty() {
@@ -747,15 +708,12 @@ mod tests {
                 message: None,
                 preparing: false,
                 exiting: false,
-                backup: Some(dir.path().join("backup.zip")),
                 #[cfg(feature = "macos-updater")]
                 native: None,
                 _poll: None,
-                preparation: None,
                 exit_task: None,
                 startup: None,
                 exit_started: None,
-                pending_check: false,
                 manual_check: false,
                 maintenance: None,
                 exit_generation: 0,

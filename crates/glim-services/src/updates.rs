@@ -3,8 +3,9 @@ use anyhow::{Context, Result, ensure};
 use glim_core::update::UpdateSession;
 use sha2::{Digest, Sha256};
 use std::{
-    fs,
-    io::{Read, Write},
+    fs::{self, TryLockError},
+    io::{self, Read, Write},
+    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
 };
 
@@ -36,6 +37,85 @@ fn run(command: &mut std::process::Command) -> Result<()> {
 /// Returns an immutable, verified archive; installation remains Sparkle's job.
 pub fn prepare_backup(bundle: &Path) -> Result<PathBuf> {
     prepare_backup_at(bundle, &crate::storage::directory()?.join("UpdateBackups"))
+}
+
+fn backup_lock(backups: &Path) -> io::Result<fs::File> {
+    fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(backups.join(".lock"))
+}
+
+/// Retry interrupted cleanup on launch without waiting for another process.
+pub fn clean_up_backups() -> Result<()> {
+    clean_up_backups_at(&crate::storage::directory()?.join("UpdateBackups"))
+}
+
+fn clean_up_backups_at(backups: &Path) -> Result<()> {
+    let lock = match backup_lock(backups) {
+        Ok(lock) => lock,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error.into()),
+    };
+    match lock.try_lock() {
+        Ok(()) => {}
+        Err(TryLockError::WouldBlock) => return Ok(()),
+        Err(TryLockError::Error(error)) => return Err(error.into()),
+    }
+    clean_abandoned_backups(backups)?;
+    let mut archives = Vec::new();
+    for entry in fs::read_dir(backups)? {
+        let entry = entry?;
+        if entry.file_type()?.is_file() && is_backup(&entry.path(), "zip") {
+            archives.push((entry.metadata()?.modified()?, entry.path()));
+        }
+    }
+    if archives.len() > 1 {
+        archives.sort_unstable_by(|left, right| right.cmp(left));
+        if let Some((_, keep)) = archives
+            .iter()
+            .find(|(_, path)| verify_backup(path).is_ok())
+        {
+            prune_backups(backups, keep)?;
+        }
+    }
+    Ok(())
+}
+
+fn is_backup(path: &Path, extension: &str) -> bool {
+    path.extension().and_then(|value| value.to_str()) == Some(extension)
+        && path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .and_then(|stem| stem.strip_prefix("Glim-"))
+            .is_some_and(|id| id.len() == 64 && id.bytes().all(|byte| byte.is_ascii_hexdigit()))
+}
+
+// The lock excludes live backup writers, including older versions.
+fn clean_abandoned_backups(backups: &Path) -> Result<()> {
+    for entry in fs::read_dir(backups)? {
+        let entry = entry?;
+        let path = entry.path();
+        let kind = entry.file_type()?;
+        if kind.is_dir()
+            && entry
+                .file_name()
+                .to_str()
+                .and_then(|name| name.strip_prefix(".glim-backup-"))
+                .is_some_and(|suffix| {
+                    suffix.len() == 6 && suffix.bytes().all(|byte| byte.is_ascii_alphanumeric())
+                })
+        {
+            fs::remove_dir_all(path)?;
+        } else if kind.is_file()
+            && is_backup(&path, "sha256")
+            && !path.with_extension("zip").try_exists()?
+        {
+            fs::remove_file(path)?;
+        }
+    }
+    Ok(())
 }
 
 fn prepare_backup_at(bundle: &Path, backups: &Path) -> Result<PathBuf> {
@@ -75,12 +155,9 @@ fn prepare_backup_at(bundle: &Path, backups: &Path) -> Result<PathBuf> {
     );
     let identifier = format!("{:x}", Sha256::digest(fingerprint.as_bytes()));
     fs::create_dir_all(backups)?;
-    let lock = fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(backups.join(".lock"))?;
+    let lock = backup_lock(backups)?;
     lock.lock()?;
+    clean_abandoned_backups(backups)?;
     let archive = backups.join(format!("Glim-{identifier}.zip"));
     let receipt = archive.with_extension("sha256");
     if archive.is_file()
@@ -108,11 +185,16 @@ fn prepare_backup_at(bundle: &Path, backups: &Path) -> Result<PathBuf> {
         .arg(&prepared))?;
     fs::File::open(&prepared)?.sync_all()?;
     let hash = digest(&prepared)?;
-    fs::rename(&prepared, &archive)?;
-    let mut receipt_file = tempfile::NamedTempFile::new_in(backups)?;
+    let prepared_receipt = temp.path().join("Glim.sha256");
+    let mut receipt_file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&prepared_receipt)?;
     receipt_file.write_all(hash.as_bytes())?;
-    receipt_file.as_file().sync_all()?;
-    receipt_file.persist(&receipt)?;
+    receipt_file.sync_all()?;
+    fs::rename(&prepared, &archive)?;
+    fs::rename(&prepared_receipt, &receipt)?;
     verify_backup(&archive)?;
     fs::File::open(backups)?.sync_all()?;
     prune_backups(backups, &archive)?;
@@ -123,18 +205,8 @@ fn prune_backups(directory: &Path, keep: &Path) -> Result<()> {
     // Only remove archives produced by this app, after the replacement is verified.
     for entry in fs::read_dir(directory)? {
         let entry = entry?;
-        if !entry.file_type()?.is_file() || entry.path() == keep {
-            continue;
-        }
-        let name = entry.file_name();
-        let Some(id) = name
-            .to_str()
-            .and_then(|s| s.strip_prefix("Glim-"))
-            .and_then(|s| s.strip_suffix(".zip"))
-        else {
-            continue;
-        };
-        if id.len() != 64 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        if !entry.file_type()?.is_file() || entry.path() == keep || !is_backup(&entry.path(), "zip")
+        {
             continue;
         }
         fs::remove_file(entry.path())?;
@@ -399,6 +471,38 @@ mod tests {
         assert!(unrelated.is_file());
         Ok(())
     }
+
+    #[test]
+    fn launch_recovers_interrupted_backup_cleanup_without_touching_a_live_writer() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let backups = dir.path();
+        let verified = backups.join(format!("Glim-{}.zip", "a".repeat(64)));
+        fs::write(&verified, b"verified archive")?;
+        fs::write(verified.with_extension("sha256"), digest(&verified)?)?;
+        let incomplete = backups.join(format!("Glim-{}.zip", "b".repeat(64)));
+        fs::write(&incomplete, b"unverified archive")?;
+        let orphan = backups.join(format!("Glim-{}.sha256", "c".repeat(64)));
+        fs::write(&orphan, "orphaned receipt")?;
+        let staging = backups.join(".glim-backup-aB123z");
+        fs::create_dir(&staging)?;
+        fs::write(staging.join("Glim.zip"), "interrupted archive")?;
+        let unrelated = backups.join(".glim-backup-personal");
+        fs::create_dir(&unrelated)?;
+
+        let lock = backup_lock(backups)?;
+        lock.lock()?;
+        clean_up_backups_at(backups)?;
+        assert!(staging.exists() && orphan.exists() && incomplete.exists());
+        drop(lock);
+
+        clean_up_backups_at(backups)?;
+        clean_up_backups_at(backups)?;
+        verify_backup(&verified)?;
+        assert!(!staging.exists() && !orphan.exists() && !incomplete.exists());
+        assert!(unrelated.is_dir());
+        Ok(())
+    }
+
     #[test]
     fn signed_backup_survives_source_replacement_and_detects_tampering() -> Result<()> {
         let dir = tempfile::tempdir()?;

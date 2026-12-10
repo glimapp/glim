@@ -16,7 +16,7 @@ The update restart can restore supported workspaces, file and playlist tabs, the
 
 ## What does the backup restore?
 
-Before updating, Glim retains one verified application-bundle ZIP and checksum receipt in `~/Library/Application Support/Glim/UpdateBackups/`. This supports manual application recovery, not a full backup of your documents or preferences. A new-version crash does not trigger automatic health-based rollback.
+Before updating, Glim retains one verified application-bundle ZIP and checksum receipt in `~/Library/Application Support/Glim/UpdateBackups/`. The next launch cleans up abandoned staging files and receipts. The verified archive supports manual application recovery, not a full backup of your documents or preferences. A new-version crash does not trigger automatic health-based rollback.
 
 ## What if the update fails?
 
