@@ -58,6 +58,7 @@ Glim supports 8 categories of file formats on Apple Silicon and Intel Macs. The 
 | Rust, C/C++, Go, Swift, Java, C#, Kotlin, Zig, Python, Ruby, PHP, Lua, Scala, Elixir, shell | Source highlighting, folding, search, Minimap and basic UTF-8 editing |
 | JS/TS/JSX/TSX, HTML, CSS, Astro, Svelte, ERB/EJS, Jinja/Jinja2/Nunjucks/Twig | Source highlighting; some templates use lightweight coloring rather than full grammars |
 | Vue, XML/plist, SCSS/LESS, Cython, CUDA/Metal, GLSL/OSL | Reuse related language highlighting; no dedicated semantic validation |
+| Xcode configuration | XML `.entitlements` reuse plist highlighting. `.xcconfig` highlights includes, build settings, conditions, references, and comments. |
 | Starlark/Bazel (`.bzl`, `.bazel`, `BUILD`, `WORKSPACE`) | Source highlighting through the bundled Python grammar; basic UTF-8 editing, no Starlark semantic validation or build execution |
 | Dockerfile/Containerfile, Makefile/CMake, Nix, INI, `.env`, ignore files and related configuration | Highlighted or lightly colored text; editing, not execution |
 | HTML/HTM | WebKit browser preview with CSS/JavaScript and editable source; relative local assets within the enclosing Git project (otherwise the document directory) load in streamed chunks |

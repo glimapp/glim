@@ -59,6 +59,7 @@
 | `docx` | native | — | plain | Word | ✓ | word / word |
 | `drawio` | drawio | — | html | — | — | drawio / drawio |
 | `ejs` | text / bytes | — | ejs | — | — | ejs / ejs |
+| `entitlements` | binary-plist | — | html | — | — | file / file |
 | `env` | text / bytes | — | dotenv | — | — | tune / tune |
 | `epub` | book, container-report | — | plain | Ebooks | ✓ | epub / epub |
 | `erb` | text / bytes | — | erb | — | — | ruby / ruby |
@@ -234,6 +235,7 @@
 | `webmanifest` | text / bytes | StructuredGraph | json | — | — | json / json |
 | `webp` | native, image | — | plain | Images | ✓ | image / image |
 | `xar` | archive | — | plain | Archives | ✓ | zip / zip |
+| `xcconfig` | text / bytes | — | xcconfig | — | — | file / file |
 | `xls` | native | — | plain | Excel | ✓ | table / table |
 | `xlsm` | native | — | plain | Excel | ✓ | table / table |
 | `xlsx` | native | — | plain | Excel | ✓ | table / table |

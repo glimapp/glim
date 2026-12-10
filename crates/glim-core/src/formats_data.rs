@@ -35,7 +35,7 @@ impl FormatSet {
         match self {
             Self::BinaryPlist => FormatRule {
                 #[rustfmt::skip]
-                suffixes: &["plist"],
+                suffixes: &["plist", "entitlements"],
                 #[rustfmt::skip]
                 tails: &[],
                 filename_suffix: false,
@@ -255,6 +255,7 @@ static LANGUAGES: &[(&str, &str)] = &[
     ("dhall", "structured"),
     ("drawio", "html"),
     ("ejs", "ejs"),
+    ("entitlements", "html"),
     ("env", "dotenv"),
     ("erb", "erb"),
     ("ex", "elixir"),
@@ -356,6 +357,7 @@ static LANGUAGES: &[(&str, &str)] = &[
     ("vtt", "structured"),
     ("vue", "vue"),
     ("webmanifest", "json"),
+    ("xcconfig", "xcconfig"),
     ("xml", "html"),
     ("xsd", "html"),
     ("xsl", "html"),

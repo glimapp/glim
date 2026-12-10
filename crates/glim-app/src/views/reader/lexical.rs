@@ -10,7 +10,7 @@ use std::ops::Range;
 pub(super) fn supports(language: &str) -> bool {
     matches!(
         language,
-        "dockerfile" | "ini" | "dotenv" | "ignore" | "jinja" | "nix" | "structured"
+        "dockerfile" | "ini" | "dotenv" | "ignore" | "jinja" | "nix" | "structured" | "xcconfig"
     )
 }
 pub(super) struct Lexical {
@@ -77,13 +77,23 @@ fn tokens(line: &str, language: &str) -> Vec<(Range<usize>, &'static str)> {
     let mut i = 0;
     let first = line.len() - line.trim_start().len();
     let key_end = line.find('=');
+    let xcconfig = language == "xcconfig";
+    let mut xcconfig_value = false;
     while i < bytes.len() {
         let start = i;
         let mut kind = "";
-        if ((i == first
+        if xcconfig && i == first && bytes[i] == b'#' {
+            i = line[i..]
+                .find(char::is_whitespace)
+                .map_or(bytes.len(), |n| i + n);
+            if matches!(&line[start..i], "#include" | "#include?") {
+                kind = "keyword";
+            }
+        } else if ((i == first
             || matches!(language, "nix" | "structured")
             || (language == "dotenv" && i > 0 && bytes[i - 1].is_ascii_whitespace()))
             && (bytes[i] == b'#' || (language == "ini" && bytes[i] == b';')))
+            || (xcconfig && line[i..].starts_with("//"))
             || (language == "structured"
                 && (line[i..].starts_with("//")
                     || line[i..].starts_with("--")
@@ -124,6 +134,14 @@ fn tokens(line: &str, language: &str) -> Vec<(Range<usize>, &'static str)> {
         } else if language == "ini" && i == first && bytes[i] == b'[' {
             kind = "type";
             i = line[i..].find(']').map_or(bytes.len(), |n| i + n + 1);
+        } else if xcconfig
+            && !xcconfig_value
+            && bytes[i] == b'['
+            && let Some(end) = line[i + 1..].find(['[', ']'])
+            && bytes[i + end + 1] == b']'
+        {
+            kind = "attribute";
+            i += end + 2;
         } else if language == "jinja"
             && ["{{", "}}", "{%", "%}", "</", "/>", "<!"]
                 .iter()
@@ -131,6 +149,13 @@ fn tokens(line: &str, language: &str) -> Vec<(Range<usize>, &'static str)> {
         {
             kind = "punctuation.bracket";
             i += 2;
+        } else if xcconfig
+            && line[i..].starts_with("$(")
+            && let Some(end) = line[i + 2..].find(['$', ')'])
+            && bytes[i + end + 2] == b')'
+        {
+            kind = "variable";
+            i += end + 3;
         } else if bytes[i] == b'$' {
             kind = "variable";
             i += 1;
@@ -184,10 +209,14 @@ fn tokens(line: &str, language: &str) -> Vec<(Range<usize>, &'static str)> {
                     )
             {
                 kind = "keyword";
-            } else if matches!(
-                word,
-                "true" | "false" | "null" | "none" | "True" | "False" | "None"
-            ) {
+            } else if xcconfig && start == first && key_end.is_some_and(|end| i <= end) {
+                kind = "property";
+            } else if (xcconfig && matches!(word, "YES" | "NO"))
+                || matches!(
+                    word,
+                    "true" | "false" | "null" | "none" | "True" | "False" | "None"
+                )
+            {
                 kind = "constant";
             } else if matches!(language, "ini" | "dotenv" | "nix")
                 && key_end.is_some_and(|end| start < end)
@@ -205,6 +234,7 @@ fn tokens(line: &str, language: &str) -> Vec<(Range<usize>, &'static str)> {
                 i += 1;
             }
         } else {
+            xcconfig_value |= xcconfig && bytes[i] == b'=';
             if language == "nix" && b"+-*/!?=<>@".contains(&bytes[i]) {
                 kind = "operator";
             }
@@ -220,4 +250,48 @@ fn tokens(line: &str, language: &str) -> Vec<(Range<usize>, &'static str)> {
         result.push((start..i, kind));
     }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tokens;
+
+    #[test]
+    fn xcconfig_distinguishes_directives_settings_and_comments() {
+        for (line, expected) in [
+            (
+                r#"#include? "Local.xcconfig" // optional"#,
+                vec![
+                    ("#include?", "keyword"),
+                    (r#""Local.xcconfig""#, "string"),
+                    ("// optional", "comment"),
+                ],
+            ),
+            (
+                "OTHER_LDFLAGS[sdk=iphoneos*][arch=arm64] = $(inherited) -ObjC",
+                vec![
+                    ("OTHER_LDFLAGS", "property"),
+                    ("[sdk=iphoneos*]", "attribute"),
+                    ("[arch=arm64]", "attribute"),
+                    ("=", "punctuation.delimiter"),
+                    ("$(inherited)", "variable"),
+                ],
+            ),
+            (
+                "SKIP_INSTALL = YES",
+                vec![
+                    ("SKIP_INSTALL", "property"),
+                    ("=", "punctuation.delimiter"),
+                    ("YES", "constant"),
+                ],
+            ),
+        ] {
+            let highlighted: Vec<_> = tokens(line, "xcconfig")
+                .into_iter()
+                .filter(|(_, kind)| !kind.is_empty())
+                .map(|(span, kind)| (&line[span], kind))
+                .collect();
+            assert_eq!(highlighted, expected, "{line}");
+        }
+    }
 }

@@ -155,6 +155,8 @@ mod tests {
             ("schema.sql", "sql"),
             ("Component.vue", "vue"),
             ("material.mtlx", "html"),
+            ("Ant3Share.entitlements", "html"),
+            ("Ant3Notice.xcconfig", "xcconfig"),
             ("shader.glsl", "c"),
             ("kernel.cu", "cpp"),
             ("types.pxd", "python"),

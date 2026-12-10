@@ -3,7 +3,8 @@
   "sets": {
     "BinaryPlist": {
       "suffixes": [
-        "plist"
+        "plist",
+        "entitlements"
       ]
     },
     "Opml": {
@@ -379,6 +380,7 @@
       "xsd",
       "xsl",
       "plist",
+      "entitlements",
       "mtlx",
       "tmx",
       "hbs"
@@ -465,6 +467,9 @@
     ],
     "make": [
       "mk"
+    ],
+    "xcconfig": [
+      "xcconfig"
     ],
     "markdown": [
       "md",
@@ -996,6 +1001,10 @@
       "dark": "file",
       "light": "file"
     },
+    "entitlements": {
+      "dark": "file",
+      "light": "file"
+    },
     "fb2": {
       "dark": "file",
       "light": "file"
@@ -1059,6 +1068,10 @@
     "vega.json": {
       "dark": "json",
       "light": "json"
+    },
+    "xcconfig": {
+      "dark": "file",
+      "light": "file"
     }
   }
 }
