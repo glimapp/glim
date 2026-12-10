@@ -29,3 +29,10 @@ The installers use ad-hoc signing and have no Apple notarization. If macOS block
 [User guide](docs/user-guide.md) · [Contributing](CONTRIBUTING.md) · [MIT License](LICENSE)
 
 [![DMG download count](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fglimapp%2Fglim%2Frefs%2Fheads%2Fmain%2Fdocs%2Fdownload-stats%2Fdownloads-badge.json&style=flat-square)](docs/download-stats/README.md) · [Download history](docs/download-stats/README.md)
+
+## Download history
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/download-stats/downloads-dark.svg">
+  <img src="docs/download-stats/downloads.svg" alt="Daily cumulative downloads of Glim DMG installers">
+</picture>

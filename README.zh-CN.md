@@ -29,3 +29,10 @@ https://github.com/user-attachments/assets/0f871d5a-d53f-4d99-a2d3-461a1960ae51
 [使用指南](docs/user-guide.zh-CN.md) · [贡献指南](CONTRIBUTING.md#中文说明) · [MIT 许可证](LICENSE)
 
 [![DMG 安装包下载量](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fglimapp%2Fglim%2Frefs%2Fheads%2Fmain%2Fdocs%2Fdownload-stats%2Fdownloads-badge.json&style=flat-square&label=DMG%20%E4%B8%8B%E8%BD%BD%E9%87%8F)](docs/download-stats/README.md#中文) · [下载历史](docs/download-stats/README.md)
+
+## 下载历史
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/download-stats/downloads-dark.svg">
+  <img src="docs/download-stats/downloads.svg" alt="Glim DMG 安装包每日累计下载量">
+</picture>
