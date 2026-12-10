@@ -531,6 +531,7 @@
   "%glyphs glyphs · %faces faces": "%glyphs glyphs · %faces faces",
   " (showing first 256)": " (showing first 256)",
   "Open Preview / Play": "Open Preview / Play",
+  "Open in New Workspace": "Open in New Workspace",
   "Reveal in Finder": "Reveal in Finder",
   "Copy Relative Path": "Copy Relative Path",
   "Copy Absolute Path": "Copy Absolute Path",

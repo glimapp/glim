@@ -131,6 +131,7 @@ fn menu_symbol(title: &str) -> Option<&'static str> {
         ("Rename Workspace…", "pencil"),
         ("Open in Current Window", "macwindow"),
         ("Open in New Window", "macwindow.badge.plus"),
+        ("Open in New Workspace", "arrow.up.forward.app"),
         ("Remove from Recent Workspaces", "clock.badge.xmark"),
         ("Add Folder to Workspace…", "folder.badge.plus"),
         ("Open", "arrow.up.forward.app"),

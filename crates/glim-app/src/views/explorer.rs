@@ -22,6 +22,7 @@ use moving::DraggedEntry;
 pub enum ExplorerEvent {
     SelectionChanged,
     OpenFile(PathBuf),
+    OpenInNewWorkspace(PathBuf),
     FileHistory(PathBuf),
     NewFile(PathBuf),
     NewFolder(PathBuf),
@@ -106,6 +107,7 @@ enum FileMenuAction {
     Rename,
     Play(bool),
     Open,
+    OpenInNewWorkspace,
     FileHistory,
     Reveal,
     CopyRelative,
@@ -1641,6 +1643,9 @@ impl Explorer {
         {
             items.extend([(Some("File history"), Some(FileHistory)), (None, None)]);
         }
+        if is_dir && self.remote.is_none() {
+            items.push((Some("Open in New Workspace"), Some(OpenInNewWorkspace)));
+        }
         items.extend([
             (Some("Reveal in Finder"), Some(Reveal)),
             (None, None),
@@ -1670,7 +1675,9 @@ impl Explorer {
                 (
                     label.map(glim_services::locale::tr),
                     match action {
-                        Some(NewFile | NewFolder) => !crate::app::workspace_editors_locked(cx),
+                        Some(NewFile | NewFolder | OpenInNewWorkspace) => {
+                            !crate::app::workspace_editors_locked(cx)
+                        }
                         Some(Rename | Move | Trash) => {
                             path.file_name().is_some() && !crate::app::workspace_editors_locked(cx)
                         }
@@ -1697,6 +1704,7 @@ impl Explorer {
                         Play(true) => "play_folder_shuffle",
                         Play(false) => "play_folder",
                         Open => "open",
+                        OpenInNewWorkspace => "open_in_new_workspace",
                         FileHistory => "file_history",
                         Reveal => "reveal_in_finder",
                         CopyRelative => "copy_relative_path",
@@ -1729,6 +1737,9 @@ impl Explorer {
                         Rename => view.begin_rename(path.clone(), tree_root_id, sticky, window, cx),
                         Play(shuffle) => cx.emit(ExplorerEvent::PlayFolder(path.clone(), shuffle)),
                         Open => cx.emit(ExplorerEvent::OpenFile(path.clone())),
+                        OpenInNewWorkspace => {
+                            cx.emit(ExplorerEvent::OpenInNewWorkspace(path.clone()))
+                        }
                         FileHistory => cx.emit(ExplorerEvent::FileHistory(path.clone())),
                         Reveal => cx.reveal_path(&path),
                         CopyRelative => {

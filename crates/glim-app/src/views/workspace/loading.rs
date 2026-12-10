@@ -376,6 +376,18 @@ impl Workspace {
                         cx.notify();
                     }
                     ExplorerEvent::OpenFile(path) => view.open_path(path.clone(), window, cx),
+                    ExplorerEvent::OpenInNewWorkspace(path) => {
+                        if let Some(host) = view.workspace_window.clone() {
+                            let path = path.clone();
+                            window.defer(cx, move |window, cx| {
+                                if !crate::app::workspace_editors_locked(cx) {
+                                    let _ = host.update(cx, |host, cx| {
+                                        host.append(Some(path), None, window, cx);
+                                    });
+                                }
+                            });
+                        }
+                    }
                     ExplorerEvent::FileHistory(path) => view.open_git_file_history(path, cx),
                     ExplorerEvent::NewFile(path) => view.file_action_dialog(
                         super::file_actions::FileAction::NewFile,
