@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui::{DefiniteLength, Hsla, SharedString, px, relative};
+use gpui::{DefiniteLength, Hsla, SharedString, TextAlign, px, relative};
 use html5ever::tendril::TendrilSink;
 use html5ever::{LocalName, ParseOpts, local_name, parse_document};
 use markup5ever_rcdom::{Node, NodeData, RcDom};
@@ -15,7 +15,7 @@ use crate::text::node::{
     TextMark,
 };
 
-const BLOCK_ELEMENTS: [&str; 35] = [
+const BLOCK_ELEMENTS: [&str; 34] = [
     "html",
     "body",
     "head",
@@ -44,7 +44,6 @@ const BLOCK_ELEMENTS: [&str; 35] = [
     "main",
     "nav",
     "ol",
-    "p",
     "pre",
     "section",
     "table",
@@ -100,6 +99,16 @@ fn attr_value(attrs: &RefCell<Vec<html5ever::Attribute>>, name: LocalName) -> Op
             None
         }
     })
+}
+
+fn attr_alignment(attrs: &RefCell<Vec<html5ever::Attribute>>) -> Option<TextAlign> {
+    let alignment = attr_value(attrs, local_name!("align"))?;
+    match alignment.trim().to_ascii_lowercase().as_str() {
+        "left" => Some(TextAlign::Left),
+        "center" => Some(TextAlign::Center),
+        "right" => Some(TextAlign::Right),
+        _ => None,
+    }
 }
 
 /// Default `<mark>` background when the tag has no usable color.
@@ -345,6 +354,8 @@ fn parse_paragraph(paragraph: &mut Paragraph, node: &Rc<Node>) {
             paragraph.push_str(&part);
         }
         NodeData::Element { name, attrs, .. } => match name.local {
+            local_name!("br") => paragraph.push_str("\n"),
+            local_name!("style") | local_name!("script") => {}
             local_name!("em") | local_name!("i") => {
                 merge_children_with_mark(node, paragraph, Some(TextMark::default().italic()));
             }
@@ -441,7 +452,8 @@ fn parse_node(
                 html: true,
                 span: None,
             }),
-            local_name!("h1")
+            local_name!("p")
+            | local_name!("h1")
             | local_name!("h2")
             | local_name!("h3")
             | local_name!("h4")
@@ -450,33 +462,36 @@ fn parse_node(
                 let mut children = vec![];
                 consume_paragraph(&mut children, paragraph);
 
-                let level = name
-                    .local
-                    .chars()
-                    .last()
-                    .unwrap_or('6')
-                    .to_digit(10)
-                    .unwrap_or(6) as u8;
-
-                let mut paragraph = Paragraph::default();
+                let mut paragraph = Paragraph {
+                    alignment: attr_alignment(attrs),
+                    ..Default::default()
+                };
                 for child in node.children.borrow().iter() {
                     parse_paragraph(&mut paragraph, child);
                 }
 
-                let heading = BlockNode::Heading {
-                    level,
-                    children: paragraph,
-                    span: None,
+                let block = if name.local == local_name!("p") {
+                    if paragraph.is_empty() {
+                        return children.pop();
+                    }
+                    BlockNode::Paragraph(paragraph)
+                } else {
+                    let level = name.local.as_bytes()[1] - b'0';
+                    BlockNode::Heading {
+                        level,
+                        children: paragraph,
+                        span: None,
+                    }
                 };
                 if children.len() > 0 {
-                    children.push(heading);
+                    children.push(block);
 
                     Some(BlockNode::Root {
                         children,
                         span: None,
                     })
                 } else {
-                    Some(heading)
+                    Some(block)
                 }
             }
             local_name!("img") => {

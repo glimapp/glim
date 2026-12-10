@@ -10,7 +10,7 @@ use gpui::{
     GlobalElementId, HighlightStyle, Hsla, Image, ImageFormat, ImageSource, InspectorElementId,
     InteractiveElement as _, IntoElement, IsZero as _, LayoutId, ObjectFit, Overflow,
     ParentElement, Pixels, Point, Refineable as _, Rems, ScrollHandle, SharedString, SharedUri,
-    StatefulInteractiveElement, StyleRefinement, Styled, StyledImage as _, TextStyleRefinement,
+    StatefulInteractiveElement, StyleRefinement, Styled, StyledImage as _, TextAlign, TextStyleRefinement,
     WhiteSpace, Window, div, img, prelude::FluentBuilder as _, px, relative, rems,
 };
 use markdown::mdast;
@@ -1304,6 +1304,7 @@ impl InlineNode {
 pub(crate) struct Paragraph {
     pub(super) span: Option<Span>,
     pub(super) children: Vec<InlineNode>,
+    pub(super) alignment: Option<TextAlign>,
     /// The link references in this paragraph, used for reference links.
     ///
     /// The key is the identifier, the value is the url.
@@ -1360,6 +1361,7 @@ impl PartialEq for Paragraph {
     fn eq(&self, other: &Self) -> bool {
         self.span == other.span
             && self.children == other.children
+            && self.alignment == other.alignment
             && self.link_refs == other.link_refs
     }
 }
@@ -1369,6 +1371,7 @@ impl Paragraph {
         Self {
             span: None,
             children: vec![InlineNode::new(&text)],
+            alignment: None,
             link_refs: HashMap::new(),
             state: Arc::new(Mutex::new(InlineState::default())),
             render_cache: ParagraphRenderCache::default(),
@@ -1960,16 +1963,7 @@ pub(crate) struct TableCell {
 
 impl Paragraph {
     pub(crate) fn take(&mut self) -> Paragraph {
-        std::mem::replace(
-            self,
-            Paragraph {
-                span: None,
-                children: vec![],
-                link_refs: Default::default(),
-                state: Arc::new(Mutex::new(InlineState::default())),
-                render_cache: ParagraphRenderCache::default(),
-            },
-        )
+        std::mem::take(self)
     }
 
     pub(crate) fn is_image(&self) -> bool {
@@ -2503,6 +2497,19 @@ impl Paragraph {
         _window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
+        let content = self.render_content(fade_key, node_cx, cx);
+        match self.alignment {
+            Some(alignment) => div().w_full().text_align(alignment).child(content).into_any_element(),
+            None => content,
+        }
+    }
+
+    fn render_content(
+        &self,
+        fade_key: Option<TextLeafKey>,
+        node_cx: &NodeContext,
+        cx: &mut App,
+    ) -> AnyElement {
         let children = &self.children;
         let fades = node_cx.stream_fades(fade_key);
         let backgrounds = node_cx.range_backgrounds(fade_key);
@@ -2689,15 +2696,16 @@ impl Paragraph {
 
         div()
             .id(leaf_element_id(fade_key))
+            .when(self.alignment == Some(TextAlign::Center), |this| this.flex().justify_center())
+            .when(self.alignment == Some(TextAlign::Right), |this| this.flex().justify_end())
             .children(child_nodes)
             .into_any_element()
     }
 
     fn should_render_inline_flow(&self) -> bool {
         let has_image = self.children.iter().any(|child| child.image.is_some());
-        let has_text = self.children.iter().any(|child| !child.text.is_empty());
         self.children.iter().any(|child| child.custom.is_some())
-            || (has_image && has_text)
+            || (has_image && self.children.len() > 1)
             || self
                 .children
                 .iter()

@@ -11,13 +11,13 @@ use gpui::{
     GlobalElementId, Hsla, ImageSource, InspectorElementId, InteractiveElement as _, IntoElement,
     LayoutId, LineFragment as WrapLineFragment, ObjectFit, Pixels, Refineable as _, ShapedLine,
     SharedString, Size, StatefulInteractiveElement as _, Styled, StyledImage as _, TextRun,
-    TextStyle, WhiteSpace, Window, img, point, prelude::FluentBuilder as _, px, relative, size,
+    TextAlign, TextStyle, WhiteSpace, Window, img, point, prelude::FluentBuilder as _, px, relative, size,
 };
 
 use crate::text::text_view::{LinkClickHandlerFn, handle_link_click};
 
 use super::{
-    inline::{Inline, InlineHighlight, InlineState, text_runs, text_size_ranges},
+    inline::{Inline, InlineHighlight, InlineState, aligned_row_left, text_runs, text_size_ranges},
     inline_object::{InlineObject, MeasuredInlineObject},
     node::LinkMark,
     range_highlight::RevealAt,
@@ -1033,7 +1033,8 @@ fn layout_measured_flow(
             item_start = item_end;
         }
 
-        let mut x = Pixels::ZERO;
+        let line_box_width = wrap_width.unwrap_or(line_width).max(line_width);
+        let mut x = aligned_row_left(text_style.text_align, line_box_width, line_width);
         for mut fragment in line_fragments {
             // Give a text run's glyph box equal leading on both sides, as
             // much as the line allows: its glyphs are painted centered in the
@@ -1096,7 +1097,12 @@ fn layout_measured_flow(
             fragments.push(positioned);
         }
 
-        max_width = max_width.max(line_width);
+        let measured_width = if text_style.text_align == TextAlign::Left {
+            line_width
+        } else {
+            line_box_width
+        };
+        max_width = max_width.max(measured_width);
         y += line_ascent + line_descent;
     }
 
