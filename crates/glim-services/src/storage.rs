@@ -26,6 +26,9 @@ pub(crate) fn initialize() -> Result<()> {
     let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
     migration::archive_sources(&tx, &directory)?;
     tx.commit()?;
+    if let Err(error) = cache::migrate_legacy(&mut connection, &directory) {
+        log::warn!("Cannot migrate legacy preview cache: {error:#}");
+    }
     for name in ["Books", "Drafts"] {
         // Only remove empty retired containers; live sessions and unknown files survive.
         let _ = std::fs::remove_dir(directory.join(name));

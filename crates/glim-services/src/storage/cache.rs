@@ -1,8 +1,79 @@
-//! Durable derived results, separated from user state to isolate cache writes.
+//! Durable reader previews in the application database.
 use anyhow::{Context, Result, ensure};
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags, TransactionBehavior, types::ToSqlOutput};
 use sha2::{Digest, Sha256};
-use std::{os::unix::fs::OpenOptionsExt, path::Path};
+use std::{fs, io, path::Path, time::Duration};
+
+const CACHE_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS cache_entries(
+    kind TEXT NOT NULL, key BLOB NOT NULL, payload BLOB NOT NULL,
+    checksum BLOB NOT NULL, PRIMARY KEY(kind,key)
+) WITHOUT ROWID;";
+
+pub(super) fn migrate_legacy(db: &mut Connection, directory: &Path) -> Result<()> {
+    // Keep the additive cache table compatible with older builds used for app recovery.
+    db.execute_batch(CACHE_SCHEMA)?;
+    let path = directory.join("glim-cache.sqlite3");
+    let metadata = match fs::symlink_metadata(&path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error.into()),
+    };
+    ensure!(
+        metadata.is_file(),
+        "Legacy cache path is not a regular file"
+    );
+    let mut source = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    source.busy_timeout(Duration::ZERO)?;
+    source.execute_batch("PRAGMA locking_mode=EXCLUSIVE;")?;
+    let snapshot = source.transaction_with_behavior(TransactionBehavior::Exclusive)?;
+    let version: i64 = snapshot.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    if version == 1 {
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        {
+            let mut select =
+                snapshot.prepare("SELECT kind,key,payload,checksum FROM cache_entries")?;
+            let mut rows = select.query([])?;
+            let mut insert = tx.prepare(
+                "INSERT INTO cache_entries(kind,key,payload,checksum) VALUES(?1,?2,?3,?4)
+                 ON CONFLICT(kind,key) DO NOTHING",
+            )?;
+            while let Some(row) = rows.next()? {
+                insert.execute([
+                    ToSqlOutput::Borrowed(row.get_ref(0)?),
+                    ToSqlOutput::Borrowed(row.get_ref(1)?),
+                    ToSqlOutput::Borrowed(row.get_ref(2)?),
+                    ToSqlOutput::Borrowed(row.get_ref(3)?),
+                ])?;
+            }
+        }
+        tx.commit()?;
+    } else {
+        let has_schema: bool =
+            snapshot.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema)", [], |row| {
+                row.get(0)
+            })?;
+        ensure!(
+            version == 0 && !has_schema,
+            "Unrecognized legacy cache schema"
+        );
+    }
+    snapshot.commit()?;
+    // Leaving WAL mode lets SQLite checkpoint committed frames and retire the journal.
+    let mode: String = source.query_row("PRAGMA journal_mode=DELETE", [], |row| row.get(0))?;
+    ensure!(
+        mode == "delete",
+        "Cannot checkpoint the legacy cache database"
+    );
+    source.close().map_err(|(_, error)| error)?;
+    // Exclusive WAL access does not map an existing shared-memory file.
+    match fs::remove_file(directory.join("glim-cache.sqlite3-shm")) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+    fs::remove_file(path)?;
+    Ok(())
+}
 
 pub(crate) struct CacheStore {
     db: Connection,
@@ -14,46 +85,11 @@ impl CacheStore {
     }
 
     pub(crate) fn open_at(directory: &Path) -> Result<Self> {
-        std::fs::create_dir_all(directory)?;
-        let path = directory.join("glim-cache.sqlite3");
-        std::fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .mode(0o600)
-            .open(&path)?;
-        let mut db = Connection::open(path).context("Cannot open Glim cache database")?;
-        db.busy_timeout(std::time::Duration::from_millis(
+        let db = super::open_at(directory)?;
+        db.busy_timeout(Duration::from_millis(
             crate::limits::SQLITE_BUSY_MILLISECONDS as u64,
         ))?;
-        db.execute_batch("PRAGMA synchronous=FULL;")?;
-        let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-        ensure!(
-            version <= 1,
-            "Glim cache database requires a newer application"
-        );
-        if version == 0 {
-            let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-            let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-            ensure!(
-                version <= 1,
-                "Glim cache database requires a newer application"
-            );
-            if version == 0 {
-                tx.execute_batch(
-                    "CREATE TABLE IF NOT EXISTS cache_entries(
-                    kind TEXT NOT NULL, key BLOB NOT NULL, payload BLOB NOT NULL,
-                    checksum BLOB NOT NULL, PRIMARY KEY(kind,key)
-                 ) WITHOUT ROWID;
-                 PRAGMA user_version=1;",
-                )?;
-            }
-            tx.commit()?;
-        }
-        let mode: String = db.query_row("PRAGMA journal_mode", [], |r| r.get(0))?;
-        if !mode.eq_ignore_ascii_case("wal") {
-            db.pragma_update(None, "journal_mode", "WAL")?;
-        }
+        db.execute_batch(CACHE_SCHEMA)?;
         Ok(Self { db })
     }
 
@@ -99,6 +135,52 @@ impl CacheStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn migrates_committed_wal_entries_without_replacing_current_cache() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("glim-cache.sqlite3");
+        let source = Connection::open(&path)?;
+        source.set_db_config(
+            rusqlite::config::DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE,
+            true,
+        )?;
+        source.execute_batch("PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;")?;
+        source.execute_batch(CACHE_SCHEMA)?;
+        source.pragma_update(None, "user_version", 1)?;
+        let legacy = CacheStore { db: source };
+        legacy.remember("diagram", b"wal-only", b"legacy")?;
+        legacy.remember("diagram", b"shared", b"stale")?;
+
+        let cache = CacheStore::open_at(directory.path())?;
+        cache.remember("diagram", b"shared", b"current")?;
+        let mut main = super::super::open_at(directory.path())?;
+        assert!(migrate_legacy(&mut main, directory.path()).is_err());
+        assert!(path.is_file());
+        drop(legacy);
+        assert!(directory.path().join("glim-cache.sqlite3-wal").is_file());
+
+        migrate_legacy(&mut main, directory.path())?;
+        migrate_legacy(&mut main, directory.path())?;
+        for suffix in ["", "-wal", "-shm"] {
+            assert!(
+                !directory
+                    .path()
+                    .join(format!("glim-cache.sqlite3{suffix}"))
+                    .exists()
+            );
+        }
+        for (key, expected) in [
+            (b"wal-only".as_slice(), b"legacy".as_slice()),
+            (b"shared", b"current"),
+        ] {
+            assert_eq!(
+                cache.load("diagram", key, 16, <[u8]>::to_vec)?.as_deref(),
+                Some(expected)
+            );
+        }
+        Ok(())
+    }
 
     #[test]
     fn reopening_preserves_all_entries_and_checks_each_payload() -> Result<()> {
