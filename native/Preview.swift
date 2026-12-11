@@ -1060,6 +1060,7 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
     private var presentationKeys: Any?
     private var presentationPageTimer: Timer?
     private var presentationPosition: NSTextField?
+    private weak var presentationToolbar: FloatingReaderToolbar?
     var officeView: QLPreviewView?
     var fontPreview: FontPreview?
     var imagePreview: ImagePreview?
@@ -1346,7 +1347,8 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
             preview.trailingAnchor.constraint(equalTo: host.trailingAnchor),
             preview.bottomAnchor.constraint(equalTo: host.bottomAnchor)
         ])
-        FloatingReaderToolbar(profile: "office", items: toolbar).install(in: host)
+        let capsule = FloatingReaderToolbar(profile: "office", items: toolbar)
+        capsule.install(in: host)
         // Quick Look creates its remote content when previewItem is assigned.
         // Resolve the toolbar and preview bounds first, rather than loading
         // against the initial full-window frame and resizing it afterwards.
@@ -1354,6 +1356,7 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
         preview.layoutSubtreeIfNeeded()
         preview.previewItem = url as NSURL
         if slides {
+            presentationToolbar = capsule
             host.visibilityChanged = { [weak self] in self?.updatePresentationPageTracking() }
             updatePresentationPageTracking()
         }
@@ -1387,7 +1390,12 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
         let title = page?.accessibilityLabel() ?? ""
         guard position.stringValue != title else { return }
         position.stringValue = title
-        position.isHidden = title.isEmpty
+        position.toolTip = title
+        if position.isHidden != title.isEmpty {
+            position.isHidden = title.isEmpty
+            // The toolbar's wrapper can still be hidden after the label changes.
+            presentationToolbar?.needsLayout = true
+        }
     }
     @objc private func presentPDF() { ReaderTelemetry.record(2, 13, 0);
         guard !closed, pdfSlideshow == nil, let document = pdfView.document else { return }
