@@ -1287,9 +1287,11 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
             // accidentally exposing both Play and Exit during layout updates.
             host.presentationChanged = { active in
                 let title = L(active ? "Exit Slideshow" : "Play Slideshow")
-                play.title = title
+                let symbol = ReaderMenu.toolbarSymbol(for: title) ?? (active ? "xmark" : "play.fill")
                 play.action = active ? #selector(NativePreviewController.exitSlides) : #selector(NativePreviewController.presentSlides)
-                play.image = NSImage(systemSymbolName: active ? "xmark" : "play.fill", accessibilityDescription: title)
+                play.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+                play.imagePosition = .imageOnly
+                play.title = ""
                 play.toolTip = title
                 play.setAccessibilityLabel(title)
             }
