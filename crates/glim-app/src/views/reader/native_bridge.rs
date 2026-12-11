@@ -266,6 +266,7 @@ unsafe extern "C" {
         height: f64,
     );
     fn glim_preview_hide(handle: *mut c_void);
+    fn glim_preview_turn_presentation_page(handle: *mut c_void, forward: bool) -> bool;
     fn glim_preview_reload_pdf(
         handle: *mut c_void,
         context: *mut c_void,
@@ -400,6 +401,9 @@ impl NativePreview {
 
     pub fn find(&self, show: bool) -> bool {
         unsafe { glim_preview_find(self.handle.as_ptr(), show) }
+    }
+    pub fn turn_presentation_page(&self, forward: bool) -> bool {
+        unsafe { glim_preview_turn_presentation_page(self.handle.as_ptr(), forward) }
     }
     pub fn new(configuration: &[u8]) -> Self {
         // SAFETY: Swift copies this valid slice before returning a retained handle.

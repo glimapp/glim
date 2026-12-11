@@ -801,6 +801,18 @@ impl Render for Workspace {
                     view.sidebar_window_width = 0.;
                     cx.stop_propagation();
                     cx.notify();
+                } else if view.focus.is_focused(window) && !event.keystroke.modifiers.modified() {
+                    let forward = match event.keystroke.key.as_str() {
+                        "left" | "up" => false,
+                        "right" | "down" => true,
+                        _ => return,
+                    };
+                    if view
+                        .active_reader()
+                        .is_some_and(|reader| reader.turn_presentation_page(forward, cx))
+                    {
+                        cx.stop_propagation();
+                    }
                 }
             }))
             .on_mouse_down(

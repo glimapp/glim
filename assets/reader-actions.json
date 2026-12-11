@@ -492,6 +492,7 @@
     ],
     "office": [
       "previous",
+      "page-status",
       "next",
       "slideshow",
       "@copy",

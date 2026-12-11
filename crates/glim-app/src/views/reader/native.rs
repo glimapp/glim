@@ -545,6 +545,15 @@ impl crate::views::reader::contract::ReaderView for super::surface::SurfaceEntit
     }
 }
 impl super::surface::ReaderSurface for super::surface::SurfaceEntity<NativeReader> {
+    fn turn_presentation_page(&self, forward: bool, cx: &App) -> bool {
+        let reader = self.read(cx);
+        !reader.obscured
+            && reader
+                .preview
+                .as_ref()
+                .is_some_and(|preview| preview.turn_presentation_page(forward))
+    }
+
     fn retain_snapshot(&self, cx: &mut App) {
         if let Some(raw) = &self.read(cx).raw.clone() {
             raw.update(cx, |page, _| page.retain_snapshot());

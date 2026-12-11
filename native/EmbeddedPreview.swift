@@ -1,5 +1,12 @@
 import Cocoa
 
+@_cdecl("glim_preview_turn_presentation_page")
+func glimPreviewTurnPresentationPage(_ handle: UnsafeMutableRawPointer, _ forward: Bool) -> Bool {
+    precondition(Thread.isMainThread)
+    let preview = Unmanaged<NativePreviewController>.fromOpaque(handle).takeUnretainedValue()
+    return preview.turnPresentationPage(forward: forward)
+}
+
 @_cdecl("glim_preview_find")
 func glimPreviewFind(_ handle: UnsafeMutableRawPointer, _ show: Bool) -> Bool {
     precondition(Thread.isMainThread)

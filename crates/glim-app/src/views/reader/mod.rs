@@ -176,6 +176,10 @@ pub struct Reader {
     structured_controls: Option<Entity<json_format::JsonFormat>>,
 }
 impl Reader {
+    pub(crate) fn turn_presentation_page(&self, forward: bool, cx: &App) -> bool {
+        matches!(&self.renderer, Renderer::Surface(surface) if surface.turn_presentation_page(forward, cx))
+    }
+
     pub(crate) fn report_opened(&self, trigger: &'static str) {
         use glim_services::telemetry::{file_event, flag, text};
         file_event(

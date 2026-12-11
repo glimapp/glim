@@ -491,12 +491,22 @@ final class NativePreviewHost: NSView {
     private var enteredWindowFullscreen = false
     private(set) var presentingSlides = false
     var presentationChanged: ((Bool) -> Void)?
+    var visibilityChanged: (() -> Void)?
     override var acceptsFirstResponder: Bool { true }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         historyNavigation = nil
         if window != nil { historyNavigation = ReaderHistoryNavigation(host: self) }
+        visibilityChanged?()
+    }
+    override func viewDidHide() {
+        super.viewDidHide()
+        visibilityChanged?()
+    }
+    override func viewDidUnhide() {
+        super.viewDidUnhide()
+        visibilityChanged?()
     }
 
     func presentSlides() {
@@ -1047,7 +1057,9 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
     private(set) var mediaLoaded = false
     private var previewCopy: PreviewCopy?
     private let copyRasterQueue = DispatchQueue(label: "glim.preview.copy-raster", qos: .userInitiated)
-    private var presentationStartKeys: Any?
+    private var presentationKeys: Any?
+    private var presentationPageTimer: Timer?
+    private var presentationPosition: NSTextField?
     var officeView: QLPreviewView?
     var fontPreview: FontPreview?
     var imagePreview: ImagePreview?
@@ -1256,7 +1268,8 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
         let toolbar = NSStackView()
         toolbar.translatesAutoresizingMaskIntoConstraints = false
         toolbar.spacing = 12
-        if ["ppt", "pptx", "key"].contains(url.pathExtension.lowercased()) {
+        let slides = ["ppt", "pptx", "key"].contains(url.pathExtension.lowercased())
+        if slides {
             let play = button(L("Play Slideshow"), #selector(presentSlides))
             play.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: L("Play Slideshow"))
             play.imagePosition = .imageLeading
@@ -1264,6 +1277,11 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
             let previous = button(L("Previous"), #selector(presentationPrevious))
             let next = button(L("Next"), #selector(presentationNext))
             toolbar.addArrangedSubview(previous.readerAction("previous")); toolbar.addArrangedSubview(next.readerAction("next"))
+            let position = NSTextField(labelWithString: "")
+            position.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+            position.isHidden = true
+            toolbar.addArrangedSubview(position.readerAction("page-status"))
+            presentationPosition = position
             toolbar.addArrangedSubview(play.readerAction("slideshow"))
             // One stateful action avoids NSStackView visibility priorities
             // accidentally exposing both Play and Exit during layout updates.
@@ -1276,11 +1294,25 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
                 play.setAccessibilityLabel(title)
             }
             host.presentationCommand = { [weak self] command in self?.navigatePresentation(command) }
-            presentationStartKeys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                guard let self = self, !self.closed, !self.host.isHidden,
+            presentationKeys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self = self, !self.closed, !self.host.isHiddenOrHasHiddenAncestor,
                       event.window === self.host.window, !self.host.presentingSlides,
-                      event.keyCode == 96, event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return event }
-                DispatchQueue.main.async { [weak self] in self?.presentSlides() }
+                      event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return event }
+                if event.keyCode == 96 {
+                    DispatchQueue.main.async { [weak self] in self?.presentSlides() }
+                    return nil
+                }
+                guard !event.modifierFlags.contains(.shift),
+                      let responder = event.window?.firstResponder as? NSView,
+                      responder.isDescendant(of: self.host),
+                      (responder as? NSTextView)?.isEditable != true else { return event }
+                let forward: Bool
+                switch event.keyCode {
+                case 123, 126: forward = false
+                case 124, 125: forward = true
+                default: return event
+                }
+                guard self.turnPresentationPage(forward: forward) else { return event }
                 return nil
             }
         }
@@ -1289,7 +1321,6 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
         // Only slides use the inspector-style presentation. In particular,
         // Numbers compact previews can render a small centered thumbnail card
         // even when the host fills the window; spreadsheets need normal layout.
-        let slides = ["ppt", "pptx", "key"].contains(url.pathExtension.lowercased())
         let style: QLPreviewViewStyle = slides ? .compact : .normal
         guard let preview = QLPreviewView(frame: .zero, style: style) else {
             let alert = NSAlert(); alert.messageText = L("Document preview is unavailable"); alert.informativeText = L("Open this document in its default app to view it."); alert.runModal(); return
@@ -1320,6 +1351,41 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
         host.layoutSubtreeIfNeeded()
         preview.layoutSubtreeIfNeeded()
         preview.previewItem = url as NSURL
+        if slides {
+            host.visibilityChanged = { [weak self] in self?.updatePresentationPageTracking() }
+            updatePresentationPageTracking()
+        }
+    }
+    private func updatePresentationPageTracking() {
+        guard !closed, !host.isHiddenOrHasHiddenAncestor, host.window != nil else {
+            presentationPageTimer?.invalidate()
+            presentationPageTimer = nil
+            return
+        }
+        guard presentationPageTimer == nil else { return }
+        refreshPresentationPosition()
+        // Quick Look has no public page-change callback. A visible reader
+        // samples the provider so native navigation and slideshow input agree.
+        let timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            self?.refreshPresentationPosition()
+        }
+        timer.tolerance = 0.05
+        presentationPageTimer = timer
+    }
+    private func refreshPresentationPosition() {
+        guard host.window?.isVisible == true, let preview = officeView, let position = presentationPosition else { return }
+        // The compact provider exposes the current page as a localized AX label.
+        // Its AX value contains slide text, so use only the semantic page element.
+        let containers = (preview.accessibilityChildren() ?? []).compactMap { $0 as? NSAccessibilityProtocol }
+        let container = containers.first { $0.accessibilityIdentifier() == "PDF Preview" }
+        let pages = (container?.accessibilityChildren() ?? []).compactMap { $0 as? NSAccessibilityProtocol }
+        let page = pages.first {
+            $0.accessibilityRole() == .staticText && $0.accessibilityIdentifier()?.hasPrefix("Page Preview of ") == true
+        }
+        let title = page?.accessibilityLabel() ?? ""
+        guard position.stringValue != title else { return }
+        position.stringValue = title
+        position.isHidden = title.isEmpty
     }
     @objc private func presentPDF() { ReaderTelemetry.record(2, 13, 0);
         guard !closed, pdfSlideshow == nil, let document = pdfView.document else { return }
@@ -1380,6 +1446,17 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
             else if type == .keyDown { preview.keyDown(with: event) }
             else { preview.keyUp(with: event) }
         }
+    }
+    func turnPresentationPage(forward: Bool) -> Bool {
+        guard !closed, presentationPosition != nil, !host.isHiddenOrHasHiddenAncestor,
+              !host.presentingSlides, officeView?.window != nil else { return false }
+        // GPUI may call from its key handler. Let that dispatch finish before
+        // invoking the provider, which can send its own window key events.
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, !self.host.presentingSlides else { return }
+            if forward { self.presentationNext() } else { self.presentationPrevious() }
+        }
+        return true
     }
     @objc private func presentationPrevious() { ReaderTelemetry.record(6, 6, 0); navigatePresentation(.previous) }
     @objc private func presentationNext() { ReaderTelemetry.record(6, 5, 0); navigatePresentation(.next) }
@@ -1758,7 +1835,8 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
         pdfReloadPending = false; finishPDFReload(.cancelled)
         findBar?.close(); pdfFind?.cancel()
         previewCopy?.cancel(); previewCopy = nil
-        if let monitor = presentationStartKeys { NSEvent.removeMonitor(monitor); presentationStartKeys = nil }
+        if let monitor = presentationKeys { NSEvent.removeMonitor(monitor); presentationKeys = nil }
+        updatePresentationPageTracking()
         host.stopPresentation()
         pdfSlideshow?.exit(); pdfSlideshow = nil
         NotificationCenter.default.removeObserver(self)
