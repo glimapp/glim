@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="430" viewBox="0 0 960 430" role="img" aria-labelledby="title desc">
 <title id="title">glimapp/glim DMG installer download history</title>
-<desc id="desc">Daily observed totals for published GitHub DMG installers. Tracking began 2026-10-30. Latest: 812 on 2026-12-11. No earlier history is estimated.</desc>
+<desc id="desc">Daily observed totals for published GitHub DMG installers. Tracking began 2026-10-30. Latest: 825 on 2026-12-12. No earlier history is estimated.</desc>
 <rect x=".5" y=".5" width="959" height="429" rx="16" fill="#0d1117" stroke="#26313c"/>
 <g font-family="-apple-system, BlinkMacSystemFont, Arial, sans-serif">
 <text x="32" y="43" fill="#e6edf3" font-size="21" font-weight="650">DMG download history</text>
 <text x="32" y="69" fill="#919ba7" font-size="13">glimapp/glim · Daily snapshots · Asia/Shanghai</text>
-<text x="916" y="47" text-anchor="end" fill="#64d9bd" font-size="32" font-weight="700">812</text>
+<text x="916" y="47" text-anchor="end" fill="#64d9bd" font-size="32" font-weight="700">825</text>
 <text x="916" y="70" text-anchor="end" fill="#919ba7" font-size="12">DMG installer downloads</text>
 <path d="M78 354H912" stroke="#26313c"/>
 <text x="66" y="358" text-anchor="end" fill="#919ba7" font-size="12">0</text>
@@ -17,13 +17,13 @@
 <text x="66" y="188.5" text-anchor="end" fill="#919ba7" font-size="12">750</text>
 <path d="M78 128H912" stroke="#26313c"/>
 <text x="66" y="132" text-anchor="end" fill="#919ba7" font-size="12">1,000</text>
-<path d="M78.00 298.63 L97.86 297.95 L117.71 295.47 L137.57 295.01 L157.43 292.30 L177.29 290.27 L197.14 288.46 L217.00 286.20 L236.86 283.26 L256.71 281.45 L276.57 279.87 L296.43 278.29 L316.29 276.93 L336.14 276.71 L356.00 271.96 L375.86 269.25 L395.71 268.57 L415.57 265.41 L435.43 264.05 L455.29 262.92 L475.14 262.02 L495.00 260.89 L514.86 258.85 L534.71 258.18 L554.57 254.11 L574.43 250.04 L594.29 248.46 L614.14 242.13 L634.00 238.06 L653.86 234.67 L673.71 234.22 L693.57 231.51 L713.43 229.02 L733.29 219.76 L773.00 215.91 L792.86 210.94 L812.71 206.87 L832.57 205.07 L852.43 195.57 L872.29 183.82 L892.14 177.72 L912.00 170.49 L912.00 354 L78.00 354Z" fill="#64d9bd" fill-opacity=".08"/>
-<path d="M78.00 298.63 L97.86 297.95 L117.71 295.47 L137.57 295.01 L157.43 292.30 L177.29 290.27 L197.14 288.46 L217.00 286.20 L236.86 283.26 L256.71 281.45 L276.57 279.87 L296.43 278.29 L316.29 276.93 L336.14 276.71 L356.00 271.96 L375.86 269.25 L395.71 268.57 L415.57 265.41 L435.43 264.05 L455.29 262.92 L475.14 262.02 L495.00 260.89 L514.86 258.85 L534.71 258.18 L554.57 254.11 L574.43 250.04 L594.29 248.46 L614.14 242.13 L634.00 238.06 L653.86 234.67 L673.71 234.22 L693.57 231.51 L713.43 229.02 L733.29 219.76 L773.00 215.91 L792.86 210.94 L812.71 206.87 L832.57 205.07 L852.43 195.57 L872.29 183.82 L892.14 177.72 L912.00 170.49" fill="none" stroke="#64d9bd" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M78.00 298.63 L97.40 297.95 L116.79 295.47 L136.19 295.01 L155.58 292.30 L174.98 290.27 L194.37 288.46 L213.77 286.20 L233.16 283.26 L252.56 281.45 L271.95 279.87 L291.35 278.29 L310.74 276.93 L330.14 276.71 L349.53 271.96 L368.93 269.25 L388.33 268.57 L407.72 265.41 L427.12 264.05 L446.51 262.92 L465.91 262.02 L485.30 260.89 L504.70 258.85 L524.09 258.18 L543.49 254.11 L562.88 250.04 L582.28 248.46 L601.67 242.13 L621.07 238.06 L640.47 234.67 L659.86 234.22 L679.26 231.51 L698.65 229.02 L718.05 219.76 L756.84 215.91 L776.23 210.94 L795.63 206.87 L815.02 205.07 L834.42 195.57 L853.81 183.82 L873.21 177.72 L892.60 170.49 L912.00 167.55 L912.00 354 L78.00 354Z" fill="#64d9bd" fill-opacity=".08"/>
+<path d="M78.00 298.63 L97.40 297.95 L116.79 295.47 L136.19 295.01 L155.58 292.30 L174.98 290.27 L194.37 288.46 L213.77 286.20 L233.16 283.26 L252.56 281.45 L271.95 279.87 L291.35 278.29 L310.74 276.93 L330.14 276.71 L349.53 271.96 L368.93 269.25 L388.33 268.57 L407.72 265.41 L427.12 264.05 L446.51 262.92 L465.91 262.02 L485.30 260.89 L504.70 258.85 L524.09 258.18 L543.49 254.11 L562.88 250.04 L582.28 248.46 L601.67 242.13 L621.07 238.06 L640.47 234.67 L659.86 234.22 L679.26 231.51 L698.65 229.02 L718.05 219.76 L756.84 215.91 L776.23 210.94 L795.63 206.87 L815.02 205.07 L834.42 195.57 L853.81 183.82 L873.21 177.72 L892.60 170.49 L912.00 167.55" fill="none" stroke="#64d9bd" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="78.00" y="381" text-anchor="middle" fill="#919ba7" font-size="12">2026-10-30</text>
-<text x="276.57" y="381" text-anchor="middle" fill="#919ba7" font-size="12">2026-11-09</text>
-<text x="475.14" y="381" text-anchor="middle" fill="#919ba7" font-size="12">2026-11-19</text>
-<text x="693.57" y="381" text-anchor="middle" fill="#919ba7" font-size="12">2026-11-30</text>
-<text x="912.00" y="381" text-anchor="middle" fill="#919ba7" font-size="12">2026-12-11</text>
-<circle cx="912.00" cy="170.49" r="9" fill="#64d9bd" fill-opacity=".15"/><circle cx="912.00" cy="170.49" r="4.5" fill="#64d9bd"/>
+<text x="271.95" y="381" text-anchor="middle" fill="#919ba7" font-size="12">2026-11-09</text>
+<text x="485.30" y="381" text-anchor="middle" fill="#919ba7" font-size="12">2026-11-20</text>
+<text x="698.65" y="381" text-anchor="middle" fill="#919ba7" font-size="12">2026-12-01</text>
+<text x="912.00" y="381" text-anchor="middle" fill="#919ba7" font-size="12">2026-12-12</text>
+<circle cx="912.00" cy="167.55" r="9" fill="#64d9bd" fill-opacity=".15"/><circle cx="912.00" cy="167.55" r="4.5" fill="#64d9bd"/>
 <text x="32" y="409" fill="#919ba7" font-size="11">Recorded since 2026-10-30 · DMG installers only · Not unique users or installs</text>
 </g></svg>
