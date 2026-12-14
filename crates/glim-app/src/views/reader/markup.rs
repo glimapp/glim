@@ -396,12 +396,16 @@ impl MarkupReader {
             .style()
             .cloned()
             .unwrap_or_else(|| TextViewStyle::from_theme(&gpui_kit::base::Theme::global(cx)));
+        // Fenced code otherwise uses the fixed theme mono size, even when
+        // headings, inline code and tables reflow with the document.
+        let code = style.code_block().clone().text_size(font * 0.875);
         let mut table_style = style.table().clone();
         table_style.overflow.x = Some(Overflow::Scroll);
         let text_view = TextView::new(&self.state)
             .text_size(font)
             .style(
                 style
+                    .with_code_block(code)
                     .with_table(table_style)
                     .with_scroll_top_padding(px(16.))
                     .with_scroll_bottom_padding(px(64.)),

@@ -38,6 +38,8 @@ pub(crate) use refresh::RefreshVersion;
 mod source;
 mod sqlite;
 mod surface;
+#[cfg(test)]
+mod zoom_tests;
 pub(crate) use surface::RefreshFailureHandler;
 mod xmind;
 use crate::app::document_session::DocumentSession;

@@ -85,7 +85,6 @@ impl Render for ReadOnlyText {
 /// Native gutter, folding and scrollbars share the editor's layout frame.
 pub(super) struct SourceReader {
     pub size: Size,
-    last_font: Option<Pixels>,
     pub edit: crate::app::edit_session::EditSession,
     pub minimap: Entity<Minimap>,
     pub find: Entity<super::find::FindBar>,
@@ -114,7 +113,6 @@ impl SourceReader {
             }
         });
         Self {
-            last_font: None,
             size: if language == "plain" {
                 Size::Plain
             } else {
@@ -142,13 +140,6 @@ impl SourceReader {
         self.minimap
             .update(cx, |map, cx| map.set_preview(false, cx));
         let font = self.size.pixels(cx);
-        if let Some(old) = self.last_font.replace(font)
-            && old != font
-        {
-            self.edit.editor().update(cx, |editor, cx| {
-                editor.set_scroll_offset(editor.scroll_offset() * (font / old), cx);
-            });
-        }
         let content = h_flex()
             .size_full()
             .font_family(cx.theme().mono_font_family.clone())

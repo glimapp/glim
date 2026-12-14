@@ -2525,6 +2525,31 @@ impl<M: InputModeKind> Element for TextElement<M> {
             window.text_system().layout_width(font_id, text_size, ' ')
         };
 
+        // Preserve the logical line and fractional position inside it when
+        // changing font size rewraps a document. Explicit navigation wins.
+        let line_height = window.line_height();
+        let anchor = {
+            let state = self.state.read(cx);
+            state.last_layout.as_ref().and_then(|last| {
+                if !state.is_multi_line()
+                    || state.deferred_scroll_offset.is_some()
+                    || last.line_height <= px(0.)
+                    || last.line_height == line_height
+                {
+                    return None;
+                }
+                let line = last.visible_range.start;
+                let rows = state.display_map.buffer_line_to_display_row_range(line)?;
+                let offset = state.scroll_handle.offset();
+                let fraction =
+                    (-offset.y - last.visible_top) / (last.line_height * rows.len().max(1));
+                Some((
+                    line,
+                    fraction.clamp(0., 0.99999),
+                    offset.x * (line_height / last.line_height),
+                ))
+            })
+        };
         self.state.update(cx, |state, cx| {
             state.display_map.set_font(font, text_size, cx);
             state.display_map.ensure_text_prepared(&state.text, cx);
@@ -2585,7 +2610,14 @@ impl<M: InputModeKind> Element for TextElement<M> {
             });
         }
 
-        let line_height = window.line_height();
+        if let Some((line, fraction, x)) = anchor {
+            self.state.update(cx, |state, _| {
+                if let Some(rows) = state.display_map.buffer_line_to_display_row_range(line) {
+                    let top = line_height * rows.start + (line_height * rows.len()) * fraction;
+                    state.deferred_scroll_offset = Some(point(x, -top));
+                }
+            });
+        }
         let token_elements = self.measure_tokens(
             (bounds.size.width - line_number_width - RIGHT_MARGIN).max(px(1.)),
             line_height,

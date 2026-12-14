@@ -247,6 +247,18 @@ struct EmbeddedPreviewTests {
             guard let preview = reader.officeView else { preconditionFailure("Quick Look preview was not created") }
             precondition(!preview.shouldCloseWithWindow, "The reader must be the sole owner of Quick Look cleanup")
             pump()
+            guard let viewport = preview.enclosingScrollView as? OfficeViewport else {
+                preconditionFailure("Office preview needs its own zoom viewport")
+            }
+            let original = preview.frame.size
+            precondition(original.width > 0 && original.height > 0)
+            precondition(reader.zoomContent(1))
+            pump()
+            precondition(viewport.magnification > 1 && preview.frame.size == original)
+            precondition(reader.zoomContent(-1))
+            precondition(abs(viewport.magnification - 1) < 0.001)
+            precondition(reader.zoomContent(1) && reader.zoomContent(0))
+            precondition(viewport.magnification == 1)
             if windowClosesFirst { window.close(); pump() }
             reader.close()
             precondition(reader.closed && reader.officeView == nil)

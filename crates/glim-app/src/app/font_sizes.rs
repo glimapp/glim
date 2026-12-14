@@ -17,7 +17,7 @@ struct Sizes {
 }
 impl Global for Sizes {}
 
-pub(super) fn init(values: BTreeMap<String, u8>, cx: &mut App) {
+pub(crate) fn init(values: BTreeMap<String, u8>, cx: &mut App) {
     cx.set_global(Sizes {
         values,
         write: None,
