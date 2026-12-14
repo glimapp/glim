@@ -198,6 +198,23 @@ impl Render for ImageDetail {
         );
         v_flex()
             .track_focus(&self.focus)
+            .on_action(
+                cx.listener(|v, _: &crate::app::actions::EnlargeContent, _, cx| {
+                    v.zoom_by(1.25, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|v, _: &crate::app::actions::ReduceContent, _, cx| {
+                    v.zoom_by(1. / 1.25, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|v, _: &crate::app::actions::ResetContentSize, _, cx| {
+                    v.zoom = 1.;
+                    v.scroll.set_offset(point(px(0.), px(0.)));
+                    cx.notify();
+                }),
+            )
             .capture_key_down(cx.listener(move |_, event: &KeyDownEvent, window, cx| {
                 if fullscreen && event.keystroke.key == "escape" {
                     window.remove_window();

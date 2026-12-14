@@ -29,7 +29,7 @@ impl Render for DraggedEntry {
             .rounded(px(6.))
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
-            .text_size(px(12.))
+            .text_size(cx.theme().font_size * 0.75)
             .child(if self.is_dir {
                 Icon::new(gpui_kit::assets::IconName::Folder)
                     .size(px(16.))

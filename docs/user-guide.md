@@ -59,9 +59,13 @@ A tab's context menu can reveal it in Finder, copy its path or move it to a sepa
 | Images and fonts | Zoom and copy images; extract text from supported raster previews; enter font samples |
 | Ebooks and comics | Contents, chapters or comic pages, typography, bookmarks and saved position |
 | Audio and video | Playback and ordered or shuffled folder playlists |
+| Mind maps and structured data | Expand or fold XMind topics; switch supported data to an interactive graph |
+
+Use ⌘+ or ⌘= to enlarge the current content, ⌘− to reduce it, and ⌘0 to restore the default size or fit. The View menu offers the same actions. Pinch on supported content. Return focus to the document after searching or renaming. Press ⌘/ for shortcuts.
+
+Settings → Font sizes remembers independent sizes for the interface, plain text and logs, source code, Markdown and documents, and data tables, trees and lists. Click the displayed size to reset it. Changing size leaves the file untouched. Markdown preview and source have separate settings. Books save layout per title, and comics adjust page width. Web and graph zoom belong to the current view. Ordinary Quick Look previews can be enlarged to 400%. Press ⌘0 to restore their original size.
 
 PDFs open fitted to the content area's width; images and SVGs fit fully within the viewport. Fit mode follows window and sidebar resizing. Multipage PDFs retain continuous vertical scrolling, and manual zoom allows scrolling through details. The PDF toolbar and ⌘0 restore Fit width; the context menu also offers Fit page. For images, ⌘0 restores Fit image.
-| Mind maps and structured data | Expand or fold XMind topics; switch supported data to an interactive graph |
 
 Actions appear in toolbars or content context menus. Some floating toolbars appear when you pause the pointer near the bottom of the content. File fullscreen expands the current reader; Escape returns to the workspace. ⌘B shows or hides workspaces; ⌥⌘B toggles the file tree. ⌥⌘P switches Preview / Source, and Control-Tab / Control-Shift-Tab switches file tabs. ⌘/ opens keyboard help, also available in Settings → Keyboard Shortcuts.
 

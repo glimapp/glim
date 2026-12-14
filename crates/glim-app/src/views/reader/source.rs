@@ -1,4 +1,5 @@
 use super::super::minimap::Minimap;
+use crate::app::font_sizes::Size;
 use crate::app::reader_jobs::{self, JobClass, Priority};
 use gpui_kit::{
     assets::IconName,
@@ -41,12 +42,14 @@ fn editor_state(
     })
 }
 
-fn editor_surface(state: &Entity<EditorState>, readonly: bool, cx: &App) -> Editor {
+fn editor_surface(state: &Entity<EditorState>, readonly: bool, font: Pixels, cx: &App) -> Editor {
     // Capture capabilities before the toolkit updates EditorState for its menu.
     let capabilities = state.read(cx).context_menu_capabilities();
     let editable = capabilities.is_editable();
     let copyable = capabilities.is_copyable();
     Editor::new(state)
+        .text_size(font)
+        .line_height(font * 1.5)
         .context_menu(move |menu, _, _| super::editor_menu(menu, editable, copyable))
         .readonly(readonly)
         .appearance(false)
@@ -72,15 +75,17 @@ impl Render for ReadOnlyText {
             .min_h_0()
             .overflow_hidden()
             .font_family(cx.theme().mono_font_family.clone())
-            .text_size(px(13.))
-            .line_height(px(20.))
-            .child(editor_surface(&self.0, true, cx))
+            .text_size(Size::Plain.pixels(cx))
+            .line_height(Size::Plain.pixels(cx) * 1.5)
+            .child(editor_surface(&self.0, true, Size::Plain.pixels(cx), cx))
     }
 }
 
 /// Source editor with document navigation and a minimap.
 /// Native gutter, folding and scrollbars share the editor's layout frame.
 pub(super) struct SourceReader {
+    pub size: Size,
+    last_font: Option<Pixels>,
     pub edit: crate::app::edit_session::EditSession,
     pub minimap: Entity<Minimap>,
     pub find: Entity<super::find::FindBar>,
@@ -109,6 +114,12 @@ impl SourceReader {
             }
         });
         Self {
+            last_font: None,
+            size: if language == "plain" {
+                Size::Plain
+            } else {
+                Size::Code
+            },
             edit,
             minimap,
             find,
@@ -130,11 +141,19 @@ impl SourceReader {
     pub fn render(&mut self, cx: &mut App) -> AnyElement {
         self.minimap
             .update(cx, |map, cx| map.set_preview(false, cx));
+        let font = self.size.pixels(cx);
+        if let Some(old) = self.last_font.replace(font)
+            && old != font
+        {
+            self.edit.editor().update(cx, |editor, cx| {
+                editor.set_scroll_offset(editor.scroll_offset() * (font / old), cx);
+            });
+        }
         let content = h_flex()
             .size_full()
             .font_family(cx.theme().mono_font_family.clone())
-            .text_size(px(13.))
-            .line_height(px(20.))
+            .text_size(font)
+            .line_height(font * 1.5)
             .min_w_0()
             .min_h_0()
             .overflow_hidden()
@@ -151,6 +170,7 @@ impl SourceReader {
                     .child(editor_surface(
                         self.edit.editor(),
                         self.edit.is_readonly() || self.edit.is_locked(),
+                        font,
                         cx,
                     ))
                     // Hide the duplicate vertical rail, not the horizontal scroll track.

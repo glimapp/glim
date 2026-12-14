@@ -8,6 +8,7 @@ pub(crate) mod edit_session;
 pub(crate) mod file_move;
 pub(crate) mod file_open;
 pub(crate) mod finder_integration;
+pub(crate) mod font_sizes;
 mod image_http;
 pub(crate) mod languages;
 pub(crate) mod markdown_export;
@@ -35,10 +36,10 @@ use gpui_kit::*;
 use crate::views::workspace::Workspace;
 use actions::{
     About, AddFolder, CheckForUpdates, CloseWindow, CloseWorkspace, DefaultApplications,
-    KeyboardShortcuts, LanguageChinese, LanguageEnglish, LanguageSystem, NavigateBack,
-    NavigateForward, NewFile, NewWindow, NextTab, OpenFile, OpenFolder, OpenSettings, PreviousTab,
-    PrintDocument, Quit, Refresh, SaveFile, SearchWorkspace, ToggleDarkMode, ToggleFileTree,
-    TogglePreview, ToggleSidebar, ToggleWordWrap,
+    EnlargeContent, KeyboardShortcuts, LanguageChinese, LanguageEnglish, LanguageSystem,
+    NavigateBack, NavigateForward, NewFile, NewWindow, NextTab, OpenFile, OpenFolder, OpenSettings,
+    PreviousTab, PrintDocument, Quit, ReduceContent, Refresh, ResetContentSize, SaveFile,
+    SearchWorkspace, ToggleDarkMode, ToggleFileTree, TogglePreview, ToggleSidebar, ToggleWordWrap,
 };
 
 pub(crate) use open_workspaces::OpenWorkspaces;
@@ -263,8 +264,10 @@ fn apply_appearance(appearance: glim_services::preferences::Appearance, cx: &mut
 }
 
 fn apply_workspace_surfaces(cx: &mut App) {
+    let interface_size = font_sizes::Size::Interface.pixels(cx);
     let font_family = reader_fonts::family(cx);
     gpui_kit::component::Theme::update(cx, |theme| {
+        theme.font_size = interface_size;
         theme.mono_font_family = font_family;
         let strength = if theme.is_dark() { 0.08 } else { 0.06 };
         theme.colors.sidebar = theme.background.blend(theme.foreground.opacity(strength));
@@ -421,6 +424,7 @@ fn run_workspace() -> Result<()> {
         log::error!("Cannot restore workspace windows: {error:#}");
         Default::default()
     });
+    let font_sizes = glim_services::preferences::font_sizes();
     let word_wrap = glim_services::preferences::word_wrap();
     let appearance = glim_services::preferences::appearance();
     let reader_font = glim_services::preferences::reader_font();
@@ -471,6 +475,7 @@ fn run_workspace() -> Result<()> {
         cx.set_global(LanguageSaveTask::default());
         cx.set_global(LanguagePreference(language));
         cx.set_global(AppearancePreference(appearance));
+        font_sizes::init(font_sizes, cx);
         reader_fonts::init(reader_font.as_deref(), cx);
         apply_appearance(appearance, cx);
         cx.set_global(AppearanceSaveTask::default());
@@ -491,6 +496,7 @@ fn run_workspace() -> Result<()> {
             let window_sessions = workspace_sessions::take_window_write(cx);
             let telemetry = telemetry::shutdown(cx);
             let recovery = recovery::shutdown(cx);
+            let sizes = font_sizes::take_write(cx);
             let font = reader_fonts::take_write(cx);
             let pending = cx.global_mut::<ExplorerSaveTask>().0.take();
             let workspace = cx.global_mut::<WorkspaceSaveTask>().0.take();
@@ -504,6 +510,9 @@ fn run_workspace() -> Result<()> {
                 }
                 if let Some(telemetry) = telemetry {
                     telemetry.await;
+                }
+                if let Some(sizes) = sizes {
+                    sizes.await;
                 }
                 if let Some(font) = font {
                     font.await;
@@ -596,6 +605,12 @@ fn run_workspace() -> Result<()> {
             KeyBinding::new("secondary-alt-b", ToggleFileTree, None),
             KeyBinding::new("secondary-alt-p", TogglePreview, None),
             KeyBinding::new("alt-z", ToggleWordWrap, None),
+            KeyBinding::new("cmd-=", EnlargeContent, None),
+            KeyBinding::new("cmd-+", EnlargeContent, None),
+            KeyBinding::new("cmd-shift-=", EnlargeContent, None),
+            KeyBinding::new("cmd-shift-+", EnlargeContent, None),
+            KeyBinding::new("cmd--", ReduceContent, None),
+            KeyBinding::new("cmd-0", ResetContentSize, None),
             KeyBinding::new("secondary-c", gpui_kit::component::input::Copy, None),
             KeyBinding::new("ctrl-c", gpui_kit::component::input::Copy, None),
             KeyBinding::new("ctrl-x", gpui_kit::component::input::Cut, Some("Input")),

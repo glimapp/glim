@@ -42,8 +42,10 @@ impl Render for Shortcuts {
             ("Indent / outdent (editor)", "⌘] / ⌘["),
             ("Copy selected text / image / table cell", "⌘C / Ctrl+C"),
             ("Copy preview text (native preview)", "⇧⌘C"),
-            ("Zoom in / out (native preview)", "⌘+ / ⌘−"),
-            ("Reset zoom / fit (native preview)", "⌘0"),
+            ("Increase font size or zoom in", "⌘+ / ⌘="),
+            ("Decrease font size or zoom out", "⌘−"),
+            ("Reset size or fit", "⌘0"),
+            ("Zoom supported content", "Pinch"),
             ("Actual image size", "⌘1"),
             ("Previous / next preview page", "⌥PageUp / ⌥PageDown"),
             ("Open preview with another app", "⇧⌘E"),
@@ -128,7 +130,7 @@ impl Render for Shortcuts {
                                             .py_2()
                                             .border_l_1()
                                             .border_color(cx.theme().border)
-                                            .child(mac),
+                                            .child(glim_services::locale::tr(mac)),
                                     )
                             })),
                     ),

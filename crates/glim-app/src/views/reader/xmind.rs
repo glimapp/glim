@@ -226,6 +226,13 @@ impl GraphReader {
             ));
         }
     }
+    pub(super) fn zoom_step(&mut self, step: i8, cx: &mut Context<Self>) {
+        if step == 0 {
+            self.reset_view(cx);
+        } else {
+            self.change_zoom(f32::from(step) * 0.1, cx);
+        }
+    }
     pub fn change_zoom(&mut self, delta: f32, cx: &mut Context<Self>) {
         (self.host.action)(
             "xmind",
@@ -700,7 +707,11 @@ impl ReaderView for GraphSurface {
     }
 }
 
-impl super::surface::ReaderSurface for GraphSurface {}
+impl super::surface::ReaderSurface for GraphSurface {
+    fn zoom(&self, step: i8, _: &Window, cx: &mut App) {
+        self.0.update(cx, |graph, cx| graph.zoom_step(step, cx));
+    }
+}
 
 #[cfg(test)]
 mod tests {

@@ -14,6 +14,7 @@ use gpui_kit::{
 pub(super) struct ArchiveView {
     archive: Arc<Archive>,
     translate: fn(&str) -> String,
+    data_font: fn(&App) -> Pixels,
     prefix: String,
     status: DirectoryStatus,
     scroll: UniformListScrollHandle,
@@ -31,6 +32,7 @@ impl ArchiveView {
     pub fn new(
         archive: Arc<Archive>,
         translate: fn(&str) -> String,
+        data_font: fn(&App) -> Pixels,
         cx: &mut Context<Self>,
     ) -> Self {
         Self {
@@ -39,6 +41,7 @@ impl ArchiveView {
             extract: None,
             archive,
             translate,
+            data_font,
             prefix: String::new(),
             status: DirectoryStatus::Loading,
             scroll: UniformListScrollHandle::new(),
@@ -307,11 +310,11 @@ impl Render for ArchiveView {
                                     h_flex()
                                         .id(i)
                                         .w_full()
-                                        .h(px(36.))
+                                        .h((v.data_font)(cx) * 1.5 + px(15.))
                                         .px_4()
                                         .gap_4()
                                         .items_center()
-                                        .text_sm()
+                                        .text_size((v.data_font)(cx))
                                         .when(v.selected == Some(i), |el| {
                                             el.bg(cx.theme().secondary)
                                         })

@@ -272,6 +272,7 @@ unsafe extern "C" {
         context: *mut c_void,
         complete: extern "C" fn(*mut c_void, i32),
     ) -> bool;
+    fn glim_preview_zoom(handle: *mut c_void, step: i32);
     fn glim_preview_find(handle: *mut c_void, show: bool) -> bool;
     fn glim_preview_find_toggle(handle: *mut c_void);
     fn glim_preview_find_update(handle: *mut c_void, open: bool, focus: bool);
@@ -318,6 +319,10 @@ pub(super) struct FindEvent {
     pub searching: bool,
 }
 impl NativePreview {
+    pub fn zoom(&self, step: i8) {
+        // SAFETY: this controller is retained and accessed on the main thread.
+        unsafe { glim_preview_zoom(self.handle.as_ptr(), i32::from(step)) }
+    }
     pub fn toggle_find(&self) {
         // SAFETY: main-thread retained controller; the call queues a UI request.
         unsafe { glim_preview_find_toggle(self.handle.as_ptr()) }

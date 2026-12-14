@@ -314,14 +314,26 @@ final class ReaderHistoryNavigation {
 // Local monitors run before GPUI's key dispatch, but only for the focused reader.
 final class ReaderKeyboardShortcuts {
     private var monitor: Any?
-    init(host: NSView, controls: ReaderControls) {
+    init(host: NSView, controls: ReaderControls? = nil, zoom: ((Int32) -> Bool)? = nil) {
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak host, weak controls] event in
-            guard let host = host, let controls = controls,
+            guard let host = host,
                   !host.isHiddenOrHasHiddenAncestor, event.window === host.window,
                   let responder = event.window?.firstResponder as? NSView,
                   responder === host || responder.isDescendant(of: host) else { return event }
             let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
             let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
+            let zoomStep: Int32?
+            switch (modifiers, key) {
+            case (.command, "+"), (.command, "="), ([.command, .shift], "+"), ([.command, .shift], "="): zoomStep = 1
+            case (.command, "-"), (.command, "−"): zoomStep = -1
+            case (.command, "0"): zoomStep = 0
+            default: zoomStep = nil
+            }
+            if let zoomStep, let zoom {
+                if let editor = responder as? NSTextView, editor.isEditable { return event }
+                return zoom(zoomStep) ? nil : event
+            }
+            guard let controls else { return event }
             // Preserve the native selection, including WKContentView/PDFKit.
             if (modifiers == .command || modifiers == .control) && key == "c" {
                 // Image/Word readers own their selection-aware copy handlers.
@@ -340,12 +352,9 @@ final class ReaderKeyboardShortcuts {
             if let editor = responder as? NSTextView, editor.isEditable { return event }
             let actions: [String]
             switch (modifiers, key) {
-            case (.command, "+"), (.command, "="), ([.command, .shift], "+"), ([.command, .shift], "="):
-                actions = ["zoomIn", "increaseZoom"]
-            case (.command, "-"), (.command, "−"):
-                actions = ["zoomOut", "decreaseZoom"]
-            case (.command, "0"):
-                actions = ["resetZoom", "fitImage", "fit"]
+            case _ where zoomStep == 1: actions = ["zoomIn", "increaseZoom"]
+            case _ where zoomStep == -1: actions = ["zoomOut", "decreaseZoom"]
+            case _ where zoomStep == 0: actions = ["resetZoom", "fitImage", "fit"]
             case (.command, "1"):
                 actions = ["actualSize"]
             case ([.command, .shift], "c"):

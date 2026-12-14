@@ -45,6 +45,13 @@ pub(super) struct FindBar {
 }
 
 impl FindBar {
+    pub(super) fn editing(&self, window: &Window, cx: &App) -> bool {
+        self.open
+            && [&self.input, &self.replacement]
+                .iter()
+                .any(|input| input.read(cx).focus_handle(cx).is_focused(window))
+    }
+
     pub fn new(target: Target, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Find")));
         let replacement = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Replace")));

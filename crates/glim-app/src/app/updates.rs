@@ -257,6 +257,9 @@ impl UpdateState {
         if let Some(task) = cx.global_mut::<super::LanguageSaveTask>().0.take() {
             writes.push(task);
         }
+        if let Some(task) = super::font_sizes::take_write(cx) {
+            writes.push(task);
+        }
         if let Some(task) = super::reader_fonts::take_write(cx) {
             writes.push(task);
         }

@@ -1,6 +1,6 @@
 use super::Workspace;
 use crate::app::actions::{CheckForUpdates, DefaultApplications, KeyboardShortcuts};
-use crate::app::reader_fonts;
+use crate::app::{font_sizes::Size as FontSize, reader_fonts};
 use glim_services::preferences::Appearance;
 use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
@@ -234,6 +234,26 @@ impl Workspace {
                                     connections,
                                 )),
                         )
+                        .child(heading("Font sizes").mt_3())
+                        .child(
+                            group().children(
+                                [
+                                    (FontSize::Interface, "Interface"),
+                                    (FontSize::Plain, "Plain text and logs"),
+                                    (FontSize::Code, "Source code"),
+                                    (FontSize::Document, "Markdown and documents"),
+                                    (FontSize::Data, "Tables, trees and lists"),
+                                ]
+                                .into_iter()
+                                .enumerate()
+                                .map(|(i, (size, label))| {
+                                    v_flex()
+                                        .w_full()
+                                        .when(i > 0, |v| v.child(divider()))
+                                        .child(row(label, "", size_controls(size, label, cx)))
+                                }),
+                            ),
+                        )
                         .child(heading("Application").mt_3())
                         .child(
                             group()
@@ -251,6 +271,33 @@ impl Workspace {
             )
             .into_any_element()
     }
+}
+
+fn size_controls(size: FontSize, label: &'static str, cx: &App) -> AnyElement {
+    use glim_services::locale::tr;
+    let value = size.value(cx);
+    let (min, max) = size.bounds();
+    let button = |step: i8, title: String, action: &str, disabled: bool| {
+        let hint = format!("{} · {} · {}", tr(label), title, tr(action));
+        Button::new((size.key(), (step + 1) as usize))
+            .small()
+            .label(title)
+            .disabled(disabled || crate::app::updates::busy(cx))
+            .accessibility_label(hint.clone())
+            .tooltip(hint)
+            .on_click(move |_, _, cx| size.adjust(step, cx))
+    };
+    h_flex()
+        .gap_1()
+        .child(button(-1, "−".into(), "Zoom out", value == min))
+        .child(button(
+            0,
+            format!("{value} px"),
+            "Reset font size",
+            value == size.default_px(),
+        ))
+        .child(button(1, "+".into(), "Zoom in", value == max))
+        .into_any_element()
 }
 
 fn telemetry_controls(cx: &App) -> impl IntoElement {

@@ -6,6 +6,13 @@ import Quartz
 final class WordPreview: NSObject, WKNavigationDelegate {
     let view = NSView()
     private let body = NSView()
+    private let viewport = OfficeViewport()
+    func zoom(_ step: Int32) {
+        if web.isHidden { viewport.zoom(step) }
+        else if step > 0 { increaseZoom() }
+        else if step < 0 { decreaseZoom() }
+        else { resetZoom() }
+    }
     private let web: WKWebView
     private let source: URL
     private let reading: URL?
@@ -95,6 +102,7 @@ final class WordPreview: NSObject, WKNavigationDelegate {
         findBar?.button.isHidden = !showingReading
         if !showingReading { findBar?.hide() }
         loading.isHidden = !showingReading || loaded
+        viewport.isHidden = showingReading
         original?.isHidden = showingReading
         [zoomOut, zoomLabel, zoomIn, reset].forEach { $0.isHidden = !showingReading }
         if !showingReading && original == nil {
@@ -104,11 +112,7 @@ final class WordPreview: NSObject, WKNavigationDelegate {
             preview.translatesAutoresizingMaskIntoConstraints = false; preview.autostarts = true
             preview.shouldCloseWithWindow = false; preview.wantsLayer = true
             preview.layer?.cornerRadius = 0; preview.layer?.masksToBounds = true
-            body.addSubview(preview)
-            NSLayoutConstraint.activate([
-                preview.leadingAnchor.constraint(equalTo: body.leadingAnchor), preview.trailingAnchor.constraint(equalTo: body.trailingAnchor),
-                preview.topAnchor.constraint(equalTo: body.topAnchor), preview.bottomAnchor.constraint(equalTo: body.bottomAnchor)
-            ])
+            viewport.attach(preview, in: body)
             view.layoutSubtreeIfNeeded(); body.layoutSubtreeIfNeeded()
             preview.previewItem = source as NSURL; original = preview
         }

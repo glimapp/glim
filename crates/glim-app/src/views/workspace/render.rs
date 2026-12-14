@@ -1,9 +1,10 @@
 use super::{DEFAULT_SIDEBAR_RATIO, Page, SIDEBAR_COLLAPSE_WIDTH, Workspace};
 use crate::{
     app::actions::{
-        AddFolder, CloseWindow, CloseWorkspace, ManageConnections, NavigateBack, NavigateForward,
-        NewFile, NextTab, OpenFile, OpenFolder, OpenRemote, OpenSettings, PreviousTab, Refresh,
-        SaveFile, SearchWorkspace, ToggleFileTree, TogglePreview, ToggleSidebar, ToggleWordWrap,
+        AddFolder, CloseWindow, CloseWorkspace, EnlargeContent, ManageConnections, NavigateBack,
+        NavigateForward, NewFile, NextTab, OpenFile, OpenFolder, OpenRemote, OpenSettings,
+        PreviousTab, ReduceContent, Refresh, ResetContentSize, SaveFile, SearchWorkspace,
+        ToggleFileTree, TogglePreview, ToggleSidebar, ToggleWordWrap,
     },
     views::welcome::welcome,
 };
@@ -268,7 +269,22 @@ impl Render for Workspace {
                 Some(reader) => {
                     reader.set_archive_action(archive_label, archive_action, cx);
                     reader.set_task_toggle_handler(toggle_task, cx);
-                    reader.render(open, cx)
+                    div()
+                        .size_full()
+                        .child(reader.render(open, cx))
+                        .on_pinch(cx.listener(|v, event: &PinchEvent, window, cx| {
+                            if event.phase == TouchPhase::Started {
+                                v.pinch_delta = 0.;
+                            }
+                            v.pinch_delta += event.delta;
+                            if v.pinch_delta.abs() >= 0.055 {
+                                let step = v.pinch_delta.signum();
+                                v.pinch_delta -= step * 0.055;
+                                v.zoom_content(step as i8, window, cx);
+                            }
+                            cx.stop_propagation();
+                        }))
+                        .into_any_element()
                 }
                 None => welcome(self, cx.entity_id(), cx).into_any_element(),
             },
@@ -868,6 +884,9 @@ impl Render for Workspace {
                     v.set_reader_preview(preview, w, cx);
                 }
             }))
+            .on_action(cx.listener(|v, _: &EnlargeContent, w, cx| v.zoom_content(1, w, cx)))
+            .on_action(cx.listener(|v, _: &ReduceContent, w, cx| v.zoom_content(-1, w, cx)))
+            .on_action(cx.listener(|v, _: &ResetContentSize, w, cx| v.zoom_content(0, w, cx)))
             .on_action(cx.listener(|v, _: &ToggleWordWrap, w, cx| v.toggle_word_wrap(w, cx)))
             .on_action(
                 cx.listener(|v, _: &gpui_kit::component::input::Copy, _, cx| {

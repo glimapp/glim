@@ -112,6 +112,13 @@ private final class HTMLResources: NSObject, WKURLSchemeHandler {
 final class HTMLPreview: NSObject, WKNavigationDelegate {
     let view = NSView()
     private let web: WKWebView
+    func zoom(_ step: Int32) {
+        let current = web.pageZoom * web.magnification
+        if web.magnification != 1 {
+            web.setMagnification(1, centeredAt: NSPoint(x: web.bounds.midX, y: web.bounds.midY))
+        }
+        web.pageZoom = step == 0 ? 1 : min(4, max(0.5, current + CGFloat(step) * 0.1))
+    }
     private let resources: HTMLResources?
     private let apiResources: OpenAPIResources?
     private let document: URL
@@ -157,6 +164,7 @@ final class HTMLPreview: NSObject, WKNavigationDelegate {
         """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         web = WKWebView(frame: .zero, configuration: configuration)
         super.init()
+        web.allowsMagnification = true
         web.navigationDelegate = self
         web.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(web)
         loading.translatesAutoresizingMaskIntoConstraints = false

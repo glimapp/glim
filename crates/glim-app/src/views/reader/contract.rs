@@ -6,6 +6,7 @@ pub type ArchiveAction = Arc<dyn Fn(&mut Window, &mut App) + Send + Sync>;
 
 #[derive(Clone)]
 pub struct ReaderHost {
+    pub data_font: fn(&App) -> Pixels,
     pub translate: fn(&str) -> String,
     pub action: fn(&'static str, &'static str, &[ReaderMetric]),
     pub resources: glim_core::resources::ResourcePool,

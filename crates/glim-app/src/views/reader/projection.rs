@@ -20,6 +20,12 @@ enum View {
     Json(Entity<JsonTree>),
 }
 impl Projection {
+    pub fn zoom(&self, step: i8, window: &Window, cx: &mut App) {
+        match &self.view {
+            View::OpenApi(api) => api.read(cx).zoom(step, window, cx),
+            _ => crate::app::font_sizes::Size::Data.adjust(step, cx),
+        }
+    }
     pub fn openapi(path: std::path::PathBuf, cx: &mut App) -> Self {
         Self {
             view: View::OpenApi(cx.new(|_| super::openapi::OpenApiReader::new(path))),

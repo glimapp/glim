@@ -7,6 +7,13 @@ func glimPreviewTurnPresentationPage(_ handle: UnsafeMutableRawPointer, _ forwar
     return preview.turnPresentationPage(forward: forward)
 }
 
+@_cdecl("glim_preview_zoom")
+func glimPreviewZoom(_ handle: UnsafeMutableRawPointer, _ step: Int32) {
+    precondition(Thread.isMainThread)
+    let preview = Unmanaged<NativePreviewController>.fromOpaque(handle).takeUnretainedValue()
+    _ = preview.zoomContent(step)
+}
+
 @_cdecl("glim_preview_find")
 func glimPreviewFind(_ handle: UnsafeMutableRawPointer, _ show: Bool) -> Bool {
     precondition(Thread.isMainThread)

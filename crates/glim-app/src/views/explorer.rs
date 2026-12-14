@@ -1266,7 +1266,7 @@ impl Explorer {
                             .hover(cx.theme().foreground.opacity(0.04))
                             .active(cx.theme().foreground.opacity(0.07)),
                     )
-                    .text_size(px(12.))
+                    .text_size(cx.theme().font_size * 0.75)
                     .focus_ring(false)
                     .accessibility_label(accessibility_label)
                     .child(
@@ -1578,7 +1578,7 @@ impl Explorer {
                 )
                 .w_full()
                 .h(px(row_height(cx)))
-                .text_size(px(12.))
+                .text_size(cx.theme().font_size * 0.75)
                 .justify_start()
                 .text_color(cx.theme().muted_foreground)
                 .accessibility_label(format!(
@@ -2027,8 +2027,8 @@ fn entry_id(path: &std::path::Path, part: &'static str) -> ElementId {
     )
 }
 
-fn row_height(_: &App) -> f32 {
-    28.
+fn row_height(cx: &App) -> f32 {
+    28. + (f32::from(cx.theme().font_size) - 16.).max(0.)
 }
 
 /// Fold only fully loaded, unbranched expanded chains. Branches, files and roots

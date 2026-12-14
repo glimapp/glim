@@ -1,8 +1,9 @@
 use super::actions::{
-    About, AddFolder, CheckForUpdates, CloseWindow, CloseWorkspace, KeyboardShortcuts,
-    NavigateBack, NavigateForward, NewFile, NewWindow, NextTab, OpenFile, OpenFolder, OpenRemote,
-    OpenSettings, PreviousTab, PrintDocument, Quit, Refresh, SaveFile, SearchWorkspace,
-    ToggleFileTree, TogglePreview, ToggleSidebar, ToggleWordWrap,
+    About, AddFolder, CheckForUpdates, CloseWindow, CloseWorkspace, EnlargeContent,
+    KeyboardShortcuts, NavigateBack, NavigateForward, NewFile, NewWindow, NextTab, OpenFile,
+    OpenFolder, OpenRemote, OpenSettings, PreviousTab, PrintDocument, Quit, ReduceContent, Refresh,
+    ResetContentSize, SaveFile, SearchWorkspace, ToggleFileTree, TogglePreview, ToggleSidebar,
+    ToggleWordWrap,
 };
 use glim_services::locale::tr;
 use gpui_kit::{
@@ -77,6 +78,10 @@ pub(super) fn update(cx: &mut App) {
                 MenuItem::separator(),
                 MenuItem::action(tr("Toggle Preview"), TogglePreview),
                 MenuItem::action(tr("Word wrap"), ToggleWordWrap),
+                MenuItem::separator(),
+                MenuItem::action(tr("Zoom in"), EnlargeContent),
+                MenuItem::action(tr("Zoom out"), ReduceContent),
+                MenuItem::action(tr("Reset size or fit"), ResetContentSize),
                 MenuItem::separator(),
                 MenuItem::action(tr("Next tab"), NextTab),
                 MenuItem::action(tr("Previous tab"), PreviousTab),

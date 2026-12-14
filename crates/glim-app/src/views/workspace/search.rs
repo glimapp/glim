@@ -951,7 +951,7 @@ impl Workspace {
                             .child(
                                 Input::new(&self.search)
                                     .h(px(36.))
-                                    .text_size(px(16.))
+                                    .text_size(cx.theme().font_size)
                                     .appearance(false)
                                     .bordered(false)
                                     .focus_bordered(false)

@@ -140,6 +140,17 @@ pub fn save_word_wrap(enabled: bool) -> Result<()> {
     set("word-wrap", &enabled.to_string())
 }
 
+pub fn font_sizes() -> std::collections::BTreeMap<String, u8> {
+    get("font-sizes")
+        .ok()
+        .flatten()
+        .and_then(|v| serde_json::from_str(&v).ok())
+        .unwrap_or_default()
+}
+pub fn save_font_sizes(sizes: &std::collections::BTreeMap<String, u8>) -> Result<()> {
+    set("font-sizes", &serde_json::to_string(sizes)?)
+}
+
 pub fn reader_font() -> Option<String> {
     get("reader-font").ok().flatten()
 }

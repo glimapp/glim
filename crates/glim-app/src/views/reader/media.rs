@@ -14,7 +14,53 @@ use gpui_kit::{
 };
 use std::{collections::VecDeque, path::Path, sync::Arc};
 
+#[derive(Default)]
+struct ImageViewport {
+    level: std::cell::Cell<i8>,
+    scroll: ScrollHandle,
+}
+impl ImageViewport {
+    fn zoom(&self, step: i8, cx: &mut App) {
+        let previous = self.level.get();
+        let level = if step == 0 {
+            0
+        } else {
+            (previous + step).clamp(0, 9)
+        };
+        if previous == level {
+            return;
+        }
+        self.level.set(level);
+        let center = self.scroll.bounds().size.map(|p| p / 2.);
+        let center = point(center.width, center.height);
+        let factor = 1.25_f32.powi(i32::from(level - previous));
+        self.scroll.set_offset(if level == 0 {
+            point(px(0.), px(0.))
+        } else {
+            center - (center - self.scroll.offset()) * factor
+        });
+        cx.refresh_windows();
+    }
+    fn image(&self, source: impl Into<ImageSource>) -> impl IntoElement {
+        let scale = relative(1.25_f32.powi(i32::from(self.level.get())));
+        div()
+            .id("image-viewport")
+            .absolute()
+            .inset(px(24.))
+            .overflow_scroll()
+            .track_scroll(&self.scroll)
+            .child(
+                img(source)
+                    .w(scale)
+                    .h(scale)
+                    .flex_shrink_0()
+                    .object_fit(ObjectFit::Contain),
+            )
+    }
+}
+
 pub(super) struct ImageReader {
+    viewport: ImageViewport,
     pages: Vec<Entity<PreparedImage>>,
     page: Entity<usize>,
     rendered_page: Option<usize>,
@@ -32,6 +78,7 @@ impl ImageReader {
             .collect();
         Self {
             pages,
+            viewport: ImageViewport::default(),
             page: cx.new(|_| 0),
             rendered_page: None,
             _subscriptions: subscriptions,
@@ -54,22 +101,8 @@ impl ImageReader {
             .size_full()
             .overflow_hidden()
             .child(
-                // Give Contain a symmetric, definite viewport. Padding combined
-                // with a percentage-sized image can offset its painting bounds.
-                div()
-                    .absolute()
-                    .inset(px(24.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .overflow_hidden()
-                    .child(
-                        img(PreparedImage::source(&self.pages[page]))
-                            .size_full()
-                            .min_w_0()
-                            .min_h_0()
-                            .object_fit(ObjectFit::Contain),
-                    ),
+                self.viewport
+                    .image(PreparedImage::source(&self.pages[page])),
             )
             .child(if count > 1 {
                 super::controls::floating(
@@ -442,6 +475,7 @@ enum GifSource {
 /// Keeps one displayed frame and two small, byte-bounded lookahead batches.
 /// Hidden animations release decoded pixels; disk-backed input can be replayed on activation.
 pub(super) struct GifReader {
+    viewport: ImageViewport,
     source: GifSource,
     frame: Option<ManagedFrame>,
     error: Option<String>,
@@ -468,6 +502,7 @@ impl GifReader {
         .detach();
         Self {
             source,
+            viewport: ImageViewport::default(),
             frame: None,
             error: None,
             input: None,
@@ -672,15 +707,7 @@ impl Render for GifReader {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mut content = div().relative().size_full().overflow_hidden();
         if let Some(frame) = &self.frame {
-            content = content.child(
-                div().absolute().inset(px(24.)).overflow_hidden().child(
-                    img(frame.image.clone())
-                        .size_full()
-                        .min_w_0()
-                        .min_h_0()
-                        .object_fit(ObjectFit::Contain),
-                ),
-            );
+            content = content.child(self.viewport.image(frame.image.clone()));
         }
         if let Some(error) = &self.error {
             content = content.child(
@@ -891,7 +918,11 @@ impl crate::views::reader::contract::ReaderView for ImageReader {
         }
     }
 }
-impl super::surface::ReaderSurface for ImageReader {}
+impl super::surface::ReaderSurface for ImageReader {
+    fn zoom(&self, step: i8, _: &Window, cx: &mut App) {
+        self.viewport.zoom(step, cx);
+    }
+}
 impl crate::views::reader::contract::CopyImage for ImageReader {
     fn copy_image(&self, cx: &mut App) -> bool {
         if let Some(page) = self.pages.get(*self.page.read(cx)) {
@@ -914,7 +945,11 @@ impl crate::views::reader::contract::ReaderView for super::surface::SurfaceEntit
         self.update(cx, |view, cx| view.set_active(active, cx));
     }
 }
-impl super::surface::ReaderSurface for super::surface::SurfaceEntity<GifReader> {}
+impl super::surface::ReaderSurface for super::surface::SurfaceEntity<GifReader> {
+    fn zoom(&self, step: i8, _: &Window, cx: &mut App) {
+        self.update(cx, |view, cx| view.viewport.zoom(step, cx));
+    }
+}
 impl crate::views::reader::contract::ReaderView for UnavailableReader {
     fn kind(&self) -> &'static str {
         "unavailable"

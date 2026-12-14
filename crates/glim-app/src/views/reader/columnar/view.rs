@@ -89,6 +89,7 @@ pub(super) enum DetailState {
 }
 
 struct Grid {
+    font: Pixels,
     owner: WeakEntity<ColumnarView>,
     columns: Vec<String>,
     rows: TextRows,
@@ -124,12 +125,12 @@ impl TableDelegate for Grid {
     fn column(&self, index: usize, _: &App) -> Column {
         if index == 0 {
             Column::new("row", "#")
-                .width(px(64.))
+                .width(self.font * (64. / 14.))
                 .fixed_left()
                 .movable(false)
         } else {
             Column::new(index.to_string(), self.columns[index - 1].clone())
-                .width(px(220.))
+                .width(self.font * (220. / 14.))
                 .movable(false)
         }
     }
@@ -149,6 +150,18 @@ impl TableDelegate for Grid {
     ) -> impl IntoElement {
         div()
     }
+    fn render_th(
+        &mut self,
+        col: usize,
+        _: &mut Window,
+        cx: &mut Context<TableState<Self>>,
+    ) -> impl IntoElement {
+        div()
+            .size_full()
+            .text_size(self.font)
+            .truncate()
+            .child(self.column(col, cx).name)
+    }
     fn render_td(
         &mut self,
         row: usize,
@@ -158,6 +171,7 @@ impl TableDelegate for Grid {
     ) -> impl IntoElement {
         if col == 0 {
             return div()
+                .text_size(self.font)
                 .truncate()
                 .text_color(cx.theme().muted_foreground)
                 .child(self.row_number(row).to_string());
@@ -165,6 +179,7 @@ impl TableDelegate for Grid {
         let value = self.preview(row, col).unwrap_or("…");
         let is_null = value == "NULL";
         div()
+            .text_size(self.font)
             .truncate()
             .when(is_null, |el| el.text_color(cx.theme().muted_foreground))
             .child(value.replace(['\r', '\n', '\t'], " "))
@@ -218,6 +233,7 @@ impl ColumnarView {
         let grid = cx.new(|cx| {
             TableState::new(
                 Grid {
+                    font: px(14.),
                     owner,
                     columns: vec![],
                     rows: Default::default(),
@@ -723,6 +739,17 @@ impl ColumnarView {
 
 impl Render for ColumnarView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let font = (self.host.data_font)(cx);
+        if self.grid.read(cx).delegate().font != font {
+            self.grid.update(cx, |state, cx| {
+                state.delegate_mut().font = font;
+                state.refresh(cx);
+                if let Some((row, col)) = state.selected_cell() {
+                    state.scroll_to_row(row, cx);
+                    state.scroll_to_col(col, cx);
+                }
+            });
+        }
         let tr = self.host.translate;
         let has_filter = !self.search.read(cx).value().is_empty();
         let schema_ready = self.schema.is_some();
@@ -919,7 +946,7 @@ impl Render for ColumnarView {
                         .flex_1()
                         .min_h_0()
                         .relative()
-                        .child(DataTable::new(&self.grid).bordered(false).stripe(true).small())
+                        .child(DataTable::new(&self.grid).bordered(false).stripe(true).with_size(gpui_kit::component::Size::Size(font * 1.5 + px(9.))))
                         .when(!busy && self.status.error.is_none() && rows == 0, |grid| {
                             grid.child(
                                 div()

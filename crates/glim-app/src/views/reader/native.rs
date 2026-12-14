@@ -33,6 +33,17 @@ pub(super) struct NativeReader {
     _html_navigation: Option<Task<()>>,
 }
 impl NativeReader {
+    pub(super) fn zoom(&self, step: i8, window: &Window, cx: &App) {
+        if !self
+            .find_bar
+            .as_ref()
+            .is_some_and(|bar| bar.read(cx).editing(window, cx))
+            && let Some(preview) = &self.preview
+        {
+            preview.zoom(step);
+        }
+    }
+
     pub(super) fn toggle_find(&self) {
         if let Some(preview) = &self.preview {
             preview.toggle_find();
@@ -545,6 +556,13 @@ impl crate::views::reader::contract::ReaderView for super::surface::SurfaceEntit
     }
 }
 impl super::surface::ReaderSurface for super::surface::SurfaceEntity<NativeReader> {
+    fn zoom(&self, step: i8, window: &Window, cx: &mut App) {
+        if self.read(cx).raw.is_some() {
+            crate::app::font_sizes::Size::Plain.adjust(step, cx);
+        } else {
+            self.read(cx).zoom(step, window, cx);
+        }
+    }
     fn turn_presentation_page(&self, forward: bool, cx: &App) -> bool {
         let reader = self.read(cx);
         !reader.obscured

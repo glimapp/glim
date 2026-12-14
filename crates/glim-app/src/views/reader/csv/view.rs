@@ -33,6 +33,7 @@ pub(super) struct TableView {
     error: Option<String>,
     resume_scroll: Option<(Point<Pixels>, Point<Pixels>)>,
     scroll: UniformListScrollHandle,
+    last_scale: Option<f32>,
     horizontal_scroll: ScrollHandle,
 }
 impl EventEmitter<TableRequest> for TableView {}
@@ -57,6 +58,7 @@ impl TableView {
             error: None,
             resume_scroll: None,
             scroll: UniformListScrollHandle::new(),
+            last_scale: None,
             horizontal_scroll: ScrollHandle::new(),
         }
     }
@@ -133,10 +135,19 @@ impl Render for TableView {
             .columns
             .saturating_sub(self.column_start)
             .min(self.columns_limit);
-        let width = 64. + columns as f32 * 200.;
+        let font = (self.host.data_font)(cx);
+        let scale = f32::from(font) / 14.;
+        let width = (64. + columns as f32 * 200.) * scale;
         let geographic = matches!(self.format, "GPX" | "KML");
         let horizontal = self.horizontal_scroll.clone();
         let vertical = self.scroll.0.borrow().base_handle.clone();
+        if let Some(old) = self.last_scale.replace(scale)
+            && old != scale
+        {
+            for scroll in [&horizontal, &vertical] {
+                scroll.set_offset(scroll.offset() * (scale / old));
+            }
+        }
         let view = cx.entity().downgrade();
         v_flex().relative().size_full().min_w_0().min_h_0().overflow_hidden()
             .child(canvas(
@@ -179,20 +190,20 @@ impl Render for TableView {
             ).absolute().size_full())
 
             .child(div().id("csv-horizontal").w_full().flex_1().min_w_0().min_h_0().overflow_x_scroll().track_scroll(&self.horizontal_scroll).child(
-                v_flex().w(px(width)).h_full()
-                    .child(h_flex().h(px(32.)).child(div().w(px(64.)).child((self.host.translate)("Row")))
-                        .children((0..columns).map(|column| div().w(px(200.)).px_3().child(if geographic {
+                v_flex().w(px(width)).h_full().text_size(font)
+                    .child(h_flex().h(px(32. * scale)).child(div().w(px(64. * scale)).child((self.host.translate)("Row")))
+                        .children((0..columns).map(|column| div().w(px(200. * scale)).px_3().child(if geographic {
                             (self.host.translate)(match column { 0 => "Longitude", 1 => "Latitude", _ => "Altitude" })
                         } else { (self.column_start + column + 1).to_string() }))))
                     .child(uniform_list("csv-rows", self.page.rows.len() + 3, cx.processor(move |view, range: std::ops::Range<usize>, _, cx| {
                         range.map(|row| {
-                            if row >= view.page.rows.len() { return div().h(px(32.)).into_any_element(); }
-                            h_flex().h(px(32.)).w_full().overflow_hidden().border_b_1().border_color(cx.theme().border)
-                                .child(div().w(px(64.)).flex_shrink_0().px_2().text_color(cx.theme().muted_foreground)
+                            if row >= view.page.rows.len() { return div().h(px(32. * scale)).into_any_element(); }
+                            h_flex().h(px(32. * scale)).w_full().overflow_hidden().border_b_1().border_color(cx.theme().border)
+                                .child(div().w(px(64. * scale)).flex_shrink_0().px_2().text_color(cx.theme().muted_foreground)
                                     .child((view.row_start + row + 1).to_string()))
                                 .children((0..columns).map(|column| {
                                     let value = view.page.rows[row].get(column).map(String::as_str).unwrap_or("");
-                                    div().id(("csv-cell", row * columns + column)).w(px(200.)).h_full().flex_shrink_0().px_3()
+                                    div().id(("csv-cell", row * columns + column)).w(px(200. * scale)).h_full().flex_shrink_0().px_3()
                                         .flex().items_center().overflow_hidden()
                                         .child(div().w_full().min_w_0().truncate().child(
                                             // Hard line breaks are not suppressed by nowrap.
@@ -262,6 +273,7 @@ mod tests {
     fn contract_handoff_and_repeated_suspension_preserve_values_and_scroll() {
         let pool = ResourcePool::with_budgets(0, 16 * 1024);
         let host = ReaderHost {
+            data_font: |_| gpui_kit::px(14.),
             translate: str::to_owned,
             action: |_, _, _| {},
             resources: pool.clone(),

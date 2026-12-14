@@ -994,6 +994,46 @@ private struct PDFFileVersion: Equatable {
     }
 }
 
+// Keep Quick Look at its ordinary layout width. AppKit magnifies the entire
+// remote view without depending on the provider's private toolbar or subviews.
+final class OfficeViewport: NSScrollView {
+    func attach(_ preview: QLPreviewView, in parent: NSView) {
+        if superview == nil {
+            translatesAutoresizingMaskIntoConstraints = false
+            drawsBackground = false
+            allowsMagnification = true
+            minMagnification = 1
+            maxMagnification = 4
+            hasVerticalScroller = true
+            hasHorizontalScroller = true
+            autohidesScrollers = true
+            parent.addSubview(self)
+            NSLayoutConstraint.activate([
+                leadingAnchor.constraint(equalTo: parent.leadingAnchor),
+                trailingAnchor.constraint(equalTo: parent.trailingAnchor),
+                topAnchor.constraint(equalTo: parent.topAnchor),
+                bottomAnchor.constraint(equalTo: parent.bottomAnchor)
+            ])
+        }
+        preview.translatesAutoresizingMaskIntoConstraints = true
+        preview.autoresizingMask = []
+        documentView = preview
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        guard let documentView, documentView.frame.size != contentView.frame.size else { return }
+        documentView.setFrameSize(contentView.frame.size)
+    }
+
+    func zoom(_ step: Int32) {
+        let scale = step == 0 ? 1 : min(maxMagnification, max(minMagnification, magnification + CGFloat(step) * 0.15))
+        let visible = documentVisibleRect
+        setMagnification(scale, centeredAt: NSPoint(x: visible.midX, y: visible.midY))
+    }
+}
+
 final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     private var findBar: ReaderFindSession?
     private var pdfFind: PDFReaderFind?
@@ -1061,6 +1101,22 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
     private var presentationPageTimer: Timer?
     private var presentationPosition: NSTextField?
     private weak var presentationToolbar: FloatingReaderToolbar?
+    private let officeViewport = OfficeViewport()
+    private var zoomKeys: ReaderKeyboardShortcuts?
+    func zoomContent(_ step: Int32) -> Bool {
+        guard !closed, !host.isHiddenOrHasHiddenAncestor, !host.presentingSlides else { return false }
+        if let htmlPreview { htmlPreview.zoom(step) }
+        else if let workbookPreview { workbookPreview.zoom(step) }
+        else if let wordPreview { wordPreview.zoom(step) }
+        else if let imagePreview { imagePreview.zoom(step) }
+        else if pdf {
+            if step == 0 { fit() }
+            else if step > 0 { zoomIn() }
+            else { zoomOut() }
+        } else if officeView != nil { officeViewport.zoom(step) }
+        else { return false }
+        return true
+    }
     var officeView: QLPreviewView?
     var fontPreview: FontPreview?
     var imagePreview: ImagePreview?
@@ -1076,6 +1132,11 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
     // Called on the application main thread, once per persistent reader tab.
     func load(_ request: NativePreviewRequest) throws {
         nativeTranslations = request.localizations
+        zoomKeys = ReaderKeyboardShortcuts(host: host) { [weak self] step in
+            // The existing native toolbar handles images, PDF and Word reading.
+            guard let self, !self.pdf, self.imagePreview == nil, self.wordPreview?.canFind != true else { return false }
+            return self.zoomContent(step)
+        }
         host.setAccessibilityElement(true)
         host.setAccessibilityRole(.group)
         host.setAccessibilityLabel(request.content.files.first.map { URL(fileURLWithPath: $0).lastPathComponent } ?? L("Preview"))
@@ -1340,13 +1401,7 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
         // The reader owns cleanup even when its window closes first.
         preview.shouldCloseWithWindow = false
         preview.autostarts = true
-        host.addSubview(preview)
-        NSLayoutConstraint.activate([
-            preview.topAnchor.constraint(equalTo: host.topAnchor),
-            preview.leadingAnchor.constraint(equalTo: host.leadingAnchor),
-            preview.trailingAnchor.constraint(equalTo: host.trailingAnchor),
-            preview.bottomAnchor.constraint(equalTo: host.bottomAnchor)
-        ])
+        officeViewport.attach(preview, in: host)
         let capsule = FloatingReaderToolbar(profile: "office", items: toolbar)
         capsule.install(in: host)
         // Quick Look creates its remote content when previewItem is assigned.
@@ -1840,6 +1895,7 @@ final class NativePreviewController: NSObject, NSTableViewDataSource, NSTableVie
     func close() {
         guard !closed else { return }
         closed = true
+        zoomKeys = nil
         pdfUnlockPassword = nil
         pdfReloadGeneration += 1; pdfReloadWork?.cancel(); pdfReloadWork = nil
         pdfReloadPending = false; finishPDFReload(.cancelled)

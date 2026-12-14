@@ -39,6 +39,11 @@ impl JsonFormat {
         self.task.is_none()
     }
 
+    pub(super) fn zoom_graph(&self, step: i8, cx: &mut App) {
+        if let Some(graph) = &self.graph {
+            graph.update(cx, |graph, cx| graph.zoom_step(step, cx));
+        }
+    }
     pub(super) fn graph_visible(&self) -> bool {
         self.visible
     }

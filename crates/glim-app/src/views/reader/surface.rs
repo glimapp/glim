@@ -15,6 +15,7 @@ pub(crate) type RefreshFailureHandler =
     std::rc::Rc<dyn Fn(glim_services::documents::ReadFailureKind, &mut App)>;
 
 pub(super) trait ReaderSurface: crate::views::reader::contract::ReaderView {
+    fn zoom(&self, _step: i8, _window: &Window, _cx: &mut App) {}
     fn turn_presentation_page(&self, _forward: bool, _cx: &App) -> bool {
         false
     }

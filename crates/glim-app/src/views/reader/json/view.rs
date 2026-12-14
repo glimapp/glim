@@ -15,7 +15,6 @@ use gpui_kit::{
     *,
 };
 
-const ROW_HEIGHT: Pixels = px(26.);
 const TOOLBAR_SPACER_ROWS: usize = 2;
 
 #[derive(Clone, Copy)]
@@ -35,6 +34,7 @@ pub(super) struct JsonView {
     expanded: Vec<u8>,
     rows: Vec<Row>,
     pending: Vec<Row>,
+    last_font: Option<Pixels>,
     scroll: UniformListScrollHandle,
     memory: Option<WorkingReservation>,
     fold_memory: Option<WorkingReservation>,
@@ -56,6 +56,7 @@ impl JsonView {
             expanded: Vec::new(),
             rows: Vec::new(),
             pending: Vec::new(),
+            last_font: None,
             scroll: UniformListScrollHandle::new(),
             memory: None,
         }
@@ -215,12 +216,12 @@ impl JsonView {
             .id(("json-node", index))
             .flex()
             .items_center()
-            .h(ROW_HEIGHT)
+            .h((self.host.data_font)(cx) + px(12.))
             .font_family(theme.mono_font_family.clone())
             .hover(|row| row.bg(theme.list_hover))
             .pl_3()
             .pr_3()
-            .text_sm()
+            .text_size((self.host.data_font)(cx))
             .child(
                 div()
                     .flex()
@@ -311,6 +312,13 @@ impl JsonView {
 }
 impl Render for JsonView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let font = (self.host.data_font)(cx);
+        if let Some(old) = self.last_font.replace(font)
+            && old != font
+        {
+            let scroll = self.scroll.0.borrow().base_handle.clone();
+            scroll.set_offset(scroll.offset() * ((font + px(12.)) / (old + px(12.))));
+        }
         let items = if self.rows.is_empty() {
             0
         } else {
@@ -326,7 +334,7 @@ impl Render for JsonView {
                             if row < v.rows.len() {
                                 v.render_row(row, cx).into_any_element()
                             } else {
-                                div().h(ROW_HEIGHT).into_any_element()
+                                div().h((v.host.data_font)(cx) + px(12.)).into_any_element()
                             }
                         })
                         .collect()
@@ -350,6 +358,7 @@ mod tests {
     fn suspension_releases_projection_and_preserves_fold_state() {
         let pool = ResourcePool::with_budgets(0, 8192);
         let host = ReaderHost {
+            data_font: |_| gpui_kit::px(14.),
             resources: pool.clone(),
             translate: str::to_owned,
             action: |_, _, _| {},

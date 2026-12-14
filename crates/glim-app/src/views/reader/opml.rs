@@ -139,7 +139,8 @@ impl Render for OpmlReader {
                                     "▸"
                                 };
                                 h_flex()
-                                    .h(px(54.))
+                                    .h((view.host.data_font)(cx) * 3. + px(12.))
+                                    .text_size((view.host.data_font)(cx))
                                     .w_full()
                                     .min_w_0()
                                     .gap_2()
@@ -175,7 +176,7 @@ impl Render for OpmlReader {
                                             .child(
                                                 div()
                                                     .truncate()
-                                                    .text_xs()
+                                                    .text_size((view.host.data_font)(cx) * 0.88)
                                                     .text_color(cx.theme().muted_foreground)
                                                     .child(node.description.clone()),
                                             ),
@@ -235,7 +236,11 @@ impl ReaderView for OutlineSurface {
     }
 }
 
-impl super::surface::ReaderSurface for OutlineSurface {}
+impl super::surface::ReaderSurface for OutlineSurface {
+    fn zoom(&self, step: i8, _: &Window, cx: &mut App) {
+        super::adjust_data_size(step, cx);
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -249,6 +254,7 @@ mod tests {
         let mut reader = OpmlReader::new(
             document,
             ReaderHost {
+                data_font: |_| gpui_kit::px(14.),
                 translate: str::to_owned,
                 action: |_, _, _| {},
                 resources: glim_core::resources::ResourcePool::new(0),

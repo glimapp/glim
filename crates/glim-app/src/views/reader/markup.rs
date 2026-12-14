@@ -16,6 +16,7 @@ pub(super) struct MarkupReader {
     pub(super) state: Entity<TextViewState>,
     pub(super) find: Entity<super::find::FindBar>,
     pub scroll: ScrollHandle,
+    last_font: Option<Pixels>,
     pending_scroll: Option<ListOffset>,
     pending_scroll_source: Option<String>,
     pub(super) base: url::Url,
@@ -132,6 +133,7 @@ impl MarkupReader {
             ),
             state,
             scroll,
+            last_font: None,
             pending_scroll: None,
             pending_scroll_source: None,
             preview,
@@ -310,6 +312,16 @@ impl MarkupReader {
                 }
             });
         }
+        let font = crate::app::font_sizes::Size::Document.pixels(cx);
+        if let Some(old) = self.last_font.replace(font)
+            && old != font
+            && self.pending_anchor.is_none()
+        {
+            let offset = self
+                .pending_scroll
+                .get_or_insert_with(|| self.state.read(cx).list_state().logical_scroll_top());
+            offset.offset_in_item = offset.offset_in_item * (font / old);
+        }
         let preview_ready = self
             .pending_scroll_source
             .as_ref()
@@ -387,7 +399,7 @@ impl MarkupReader {
         let mut table_style = style.table().clone();
         table_style.overflow.x = Some(Overflow::Scroll);
         let text_view = TextView::new(&self.state)
-            .text_size(px(14.))
+            .text_size(font)
             .style(
                 style
                     .with_table(table_style)

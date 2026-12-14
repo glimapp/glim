@@ -70,6 +70,10 @@ final class WorkbookPreview: NSObject {
     struct Sheet { let id: Int64; let name: String; let rows: Int; let columns: Int }
     let view = NSView()
     private let body = NSView()
+    private let viewport = OfficeViewport()
+    func zoom(_ step: Int32) {
+        viewport.zoom(step)
+    }
     private let loading = NSTextField(labelWithString: L("Loading preview…"))
     private let picker = NSPopUpButton()
     private let previous = ReaderActionButton(title: L("Previous"), target: nil, action: nil)
@@ -252,13 +256,7 @@ final class WorkbookPreview: NSObject {
                     }
                     preview.translatesAutoresizingMaskIntoConstraints = false
                     preview.autostarts = true; preview.shouldCloseWithWindow = false
-                    self.body.addSubview(preview)
-                    NSLayoutConstraint.activate([
-                        preview.leadingAnchor.constraint(equalTo: self.body.leadingAnchor),
-                        preview.trailingAnchor.constraint(equalTo: self.body.trailingAnchor),
-                        preview.topAnchor.constraint(equalTo: self.body.topAnchor),
-                        preview.bottomAnchor.constraint(equalTo: self.body.bottomAnchor)
-                    ])
+                    self.viewport.attach(preview, in: self.body)
                     // Resolve the full reading viewport before the remote provider
                     // is created; compact style is an inspector-sized card.
                     self.view.layoutSubtreeIfNeeded(); self.body.layoutSubtreeIfNeeded(); preview.layoutSubtreeIfNeeded()

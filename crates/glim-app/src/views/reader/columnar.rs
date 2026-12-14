@@ -623,6 +623,10 @@ impl crate::views::reader::contract::ReaderView for super::surface::SurfaceEntit
 }
 
 impl super::surface::ReaderSurface for super::surface::SurfaceEntity<ColumnarReader> {
+    fn zoom(&self, step: i8, _: &Window, cx: &mut App) {
+        super::adjust_data_size(step, cx);
+    }
+
     fn refresh_request(
         &self,
         path: &std::path::Path,

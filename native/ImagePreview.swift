@@ -447,6 +447,10 @@ final class ImagePreview: NSObject {
         zoomLabel.stringValue = String(format: "%.1f%%", Double(scroll.magnification) * 100)
         imageView.window?.invalidateCursorRects(for: imageView)
     }
+    func zoom(_ step: Int32) {
+        let button = step > 0 ? zoomInButton : (step < 0 ? zoomOutButton : fitButton)
+        if button.isEnabled { button.performClick(nil) }
+    }
     @objc private func zoomOut() { ReaderTelemetry.record(1, 2, 0); if svgPreview != nil { svgAction("out") } else { changeZoom(1 / sqrt(2)) } }
     @objc private func zoomIn() { ReaderTelemetry.record(1, 1, 0); if svgPreview != nil { svgAction("in") } else { changeZoom(sqrt(2)) } }
     @objc private func fitImage() { ReaderTelemetry.record(1, 42);

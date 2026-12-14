@@ -17,6 +17,7 @@ pub(crate) struct PagedReader {
     retained: bool,
     expanded: bool,
     resume_scroll: Point<Pixels>,
+    last_font: Option<Pixels>,
     pub(super) source_editor: Option<super::source::SourceReader>,
     pub return_to_preview: Option<PreviewAction>,
     pub saving: std::rc::Rc<std::cell::Cell<bool>>,
@@ -68,6 +69,7 @@ impl PagedReader {
             retained: false,
             expanded: page.end.saturating_sub(page.start) > glim_services::paged::PAGE_BYTES,
             resume_scroll: point(px(0.), px(0.)),
+            last_font: None,
             _source_owner: page.owner.take(),
             source_editor,
             return_to_preview: None,
@@ -345,6 +347,14 @@ impl PagedReader {
 }
 impl Render for PagedReader {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let font = crate::app::font_sizes::Size::Plain.pixels(cx);
+        if self.source_editor.is_none()
+            && let Some(old) = self.last_font.replace(font)
+            && old != font
+        {
+            let scroll = self.scroll.0.borrow().base_handle.clone();
+            scroll.set_offset(scroll.offset() * (font / old));
+        }
         let busy = self.retained || self.task.is_some() || self.saving.get();
         let previous = self.previous.last().copied();
         let next = self.page.end;
@@ -366,15 +376,16 @@ impl Render for PagedReader {
                     "large-text",
                     self.page.rows.len() + 4,
                     cx.processor(|v, range: Range<usize>, _, cx| {
+                        let font = crate::app::font_sizes::Size::Plain.pixels(cx);
                         range
                             .map(|i| {
                                 if i >= v.page.rows.len() {
-                                    return div().h(px(22.));
+                                    return div().h(font * 1.5);
                                 }
                                 div()
-                                    .h(px(22.))
+                                    .h(font * 1.5)
                                     .px_3()
-                                    .text_sm()
+                                    .text_size(font)
                                     .font_family(cx.theme().mono_font_family.clone())
                                     .whitespace_nowrap()
                                     .text_color(cx.theme().foreground)

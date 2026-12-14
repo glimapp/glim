@@ -351,6 +351,52 @@ impl Reader {
         matches!(&self.renderer, Renderer::Surface(view) if view.refresh_in_place(content, on_failure, cx))
     }
 
+    pub(crate) fn zoom(&self, step: i8, window: &Window, cx: &mut App) {
+        use crate::app::font_sizes::Size;
+        if let Some(controls) = &self.structured_controls
+            && controls.read(cx).graph_visible()
+        {
+            controls.update(cx, |controls, cx| controls.zoom_graph(step, cx));
+            return;
+        }
+        if let Some(projection) = self.projection.as_ref().filter(|p| p.visible()) {
+            projection.zoom(step, window, cx);
+            return;
+        }
+        match &self.renderer {
+            Renderer::Markup(m) if m.preview && m.html => {
+                if let Some(browser) = &m.browser {
+                    browser.read(cx).zoom(step, window, cx);
+                }
+            }
+            Renderer::Markup(m) if m.preview => {
+                if !m.find.read(cx).editing(window, cx) {
+                    Size::Document.adjust(step, cx);
+                }
+            }
+            Renderer::Paged { view, html, .. } => {
+                if let Some(browser) = html.as_ref().and_then(PagedHtml::preview) {
+                    browser.read(cx).zoom(step, window, cx);
+                } else if !view
+                    .read(cx)
+                    .source_editor
+                    .as_ref()
+                    .is_some_and(|s| s.find.read(cx).editing(window, cx))
+                {
+                    Size::Plain.adjust(step, cx);
+                }
+            }
+            Renderer::Surface(surface) => surface.zoom(step, window, cx),
+            _ => {
+                if let Some(s) = self.source()
+                    && !s.find.read(cx).editing(window, cx)
+                {
+                    s.size.adjust(step, cx);
+                }
+            }
+        }
+    }
+
     pub fn render(&mut self, open: OpenLink, cx: &mut App) -> AnyElement {
         if let Some(error) = glim_services::diagnostics::failure(&self.document.path) {
             self.deactivate(cx);
@@ -408,8 +454,13 @@ pub(crate) fn set_native_telemetry_consent(consent: glim_services::telemetry::Co
     native_bridge::set_telemetry_consent(consent);
 }
 
+fn adjust_data_size(step: i8, cx: &mut App) {
+    crate::app::font_sizes::Size::Data.adjust(step, cx);
+}
+
 pub(super) fn host() -> crate::views::reader::contract::ReaderHost {
     crate::views::reader::contract::ReaderHost {
+        data_font: |cx| crate::app::font_sizes::Size::Data.pixels(cx),
         translate: glim_services::locale::tr,
         action: |module, action, metrics| {
             use crate::views::reader::contract::ReaderMetric;

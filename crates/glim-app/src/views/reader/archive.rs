@@ -28,7 +28,7 @@ impl ArchiveReader {
 
     fn with_resources(archive: Archive, resources: ResourcePool, cx: &mut Context<Self>) -> Self {
         let archive = Arc::new(archive);
-        let view = cx.new(|cx| ArchiveView::new(archive.clone(), tr, cx));
+        let view = cx.new(|cx| ArchiveView::new(archive.clone(), tr, super::host().data_font, cx));
         let subscription = cx.subscribe(&view, |reader, _, Navigate(prefix), cx| {
             reader.navigate(prefix.clone(), cx);
         });
@@ -122,7 +122,11 @@ impl crate::views::reader::contract::ReaderView for super::surface::SurfaceEntit
         }
     }
 }
-impl super::surface::ReaderSurface for super::surface::SurfaceEntity<ArchiveReader> {}
+impl super::surface::ReaderSurface for super::surface::SurfaceEntity<ArchiveReader> {
+    fn zoom(&self, step: i8, _: &Window, cx: &mut App) {
+        super::adjust_data_size(step, cx);
+    }
+}
 impl crate::views::reader::contract::ArchiveControls
     for super::surface::SurfaceEntity<ArchiveReader>
 {

@@ -425,7 +425,7 @@ impl Workspace {
                         .w_full()
                         .text_center()
                         .font_family(cx.theme().font_family.clone())
-                        .text_size(px(COLLAPSED_WORKSPACE_FONT_SIZE))
+                        .text_size(cx.theme().font_size * (COLLAPSED_WORKSPACE_FONT_SIZE / 16.))
                         .line_height(px(18.))
                         .font_weight(FontWeight::MEDIUM)
                         .whitespace_nowrap()

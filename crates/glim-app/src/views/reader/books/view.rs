@@ -206,6 +206,32 @@ impl BookView {
     pub fn follow(&mut self, href: &str, cx: &mut Context<Self>) {
         cx.emit(Request::Follow(href.to_owned()));
     }
+    pub(super) fn zoom_step(&mut self, step: i8, cx: &mut Context<Self>) {
+        if self.loading {
+            return;
+        }
+        self.position(cx);
+        let old = (self.state.page_width, self.state.font_size);
+        if self.comic.is_some() {
+            self.state.page_width = if step == 0 {
+                ReadingState::default().page_width
+            } else {
+                (self.state.page_width + f32::from(step) * 60.).clamp(480., 1000.)
+            };
+        } else {
+            match step {
+                0 => self.state.font_size = ReadingState::default().font_size,
+                1.. => self.state.increase_font_size(),
+                _ => self.state.decrease_font_size(),
+            }
+        }
+        if old == (self.state.page_width, self.state.font_size) {
+            return;
+        }
+        self.restore = Some(self.state.fraction);
+        self.save(cx);
+        cx.notify();
+    }
     fn save(&self, cx: &mut Context<Self>) {
         *self.pending.lock().unwrap() = Some(self.state.clone());
         cx.emit(Request::Persist);
@@ -421,27 +447,38 @@ impl Render for BookView {
                 "font-smaller",
                 Button::new("book-font-smaller")
                     .small()
-                    .label("A−")
-                    .disabled(font <= ReadingState::MIN_FONT_SIZE)
+                    .label(if self.comic.is_some() { "−" } else { "A−" })
+                    .disabled(if self.comic.is_some() {
+                        self.state.page_width <= 480.
+                    } else {
+                        font <= ReadingState::MIN_FONT_SIZE
+                    })
                     .on_click(cx.listener(|v, _, _, cx| {
                         (v.host.action)("ebook", "font_smaller", &[]);
-                        v.state.decrease_font_size();
-                        v.save(cx);
-                        cx.notify();
+                        v.zoom_step(-1, cx);
                     })),
             )
-            .action("font-status", div().text_xs().child(format!("{font:.0}")))
+            .action(
+                "font-status",
+                div().text_xs().child(if self.comic.is_some() {
+                    format!("{:.0} px", self.state.page_width)
+                } else {
+                    format!("{font:.0}")
+                }),
+            )
             .action(
                 "font-larger",
                 Button::new("book-font-larger")
                     .small()
-                    .label("A+")
-                    .disabled(font >= ReadingState::MAX_FONT_SIZE)
+                    .label(if self.comic.is_some() { "+" } else { "A+" })
+                    .disabled(if self.comic.is_some() {
+                        self.state.page_width >= 1000.
+                    } else {
+                        font >= ReadingState::MAX_FONT_SIZE
+                    })
                     .on_click(cx.listener(|v, _, _, cx| {
                         (v.host.action)("ebook", "font_larger", &[]);
-                        v.state.increase_font_size();
-                        v.save(cx);
-                        cx.notify();
+                        v.zoom_step(1, cx);
                     })),
             )
             .action(
@@ -684,13 +721,14 @@ impl Render for BookView {
                                 div()
                                     .id("ebook-scroll")
                                     .size_full()
-                                    .overflow_y_scroll()
+                                    .overflow_scroll()
                                     .track_scroll(&self.scroll)
                                     .child(
                                         v_flex().w_full().items_center().pt_6().pb(px(128.)).child(
                                             div()
                                                 .w_full()
                                                 .max_w(px(self.state.page_width))
+                                                .when(self.comic.is_some(), |d| d.min_w(px(self.state.page_width)))
                                                 .min_h(px(300.))
                                                 .px_8()
                                                 .py_7()
@@ -826,6 +864,7 @@ mod tests {
                     BookView::new(
                         catalog.clone(),
                         ReaderHost {
+                            data_font: |_| gpui_kit::px(14.),
                             translate: str::to_owned,
                             action: |_, _, _| {},
                             resources: pool.clone(),

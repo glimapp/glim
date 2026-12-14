@@ -501,7 +501,12 @@ impl crate::views::reader::contract::ReaderView for BookSurface {
         }
     }
 }
-impl super::surface::ReaderSurface for BookSurface {}
+impl super::surface::ReaderSurface for BookSurface {
+    fn zoom(&self, step: i8, _: &Window, cx: &mut App) {
+        let view = self.view.read(cx).view.clone();
+        view.update(cx, |book, cx| book.zoom_step(step, cx));
+    }
+}
 impl crate::views::reader::contract::ReaderPersistence for BookSurface {
     fn is_persisting(&self) -> bool {
         self.writing.load(Ordering::SeqCst) || self.pending.lock().unwrap().is_some()

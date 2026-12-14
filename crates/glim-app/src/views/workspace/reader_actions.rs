@@ -3,6 +3,23 @@ use crate::views::reader::Reader;
 use gpui_kit::{App, Context, Window, assets::IconName};
 
 impl super::Workspace {
+    pub(super) fn zoom_content(&self, step: i8, window: &Window, cx: &mut Context<Self>) {
+        if self.page != Page::Document
+            || self.search_visible
+            || self.workspace_rename.is_some()
+            || self.tab_rename.is_some()
+            || self
+                .explorer
+                .as_ref()
+                .is_some_and(|e| e.read(cx).has_focus(window, cx))
+        {
+            return;
+        }
+        if let Some(reader) = self.active_reader() {
+            reader.zoom(step, window, cx);
+        }
+    }
+
     pub(super) fn show_reader_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         use crate::views::native_menu_bridge::MenuItem;
         use glim_services::locale::tr;

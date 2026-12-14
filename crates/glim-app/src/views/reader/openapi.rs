@@ -14,6 +14,11 @@ pub(super) struct OpenApiReader {
     error: Option<String>,
 }
 impl OpenApiReader {
+    pub(super) fn zoom(&self, step: i8, window: &Window, cx: &App) {
+        if let Some(browser) = &self.browser {
+            browser.read(cx).zoom(step, window, cx);
+        }
+    }
     pub fn new(path: PathBuf) -> Self {
         Self {
             path,
