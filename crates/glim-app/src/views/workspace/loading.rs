@@ -377,7 +377,12 @@ impl Workspace {
                     }
                     ExplorerEvent::OpenFile(path) => view.open_path(path.clone(), window, cx),
                     ExplorerEvent::OpenInNewWorkspace(path) => {
-                        if let Some(host) = view.workspace_window.clone() {
+                        if crate::app::workspace_editors_locked(cx) {
+                            return;
+                        }
+                        if let Some(session) = view.remote.clone() {
+                            view.open_remote_subfolder(session, path.clone(), window, cx);
+                        } else if let Some(host) = view.workspace_window.clone() {
                             let path = path.clone();
                             window.defer(cx, move |window, cx| {
                                 if !crate::app::workspace_editors_locked(cx) {

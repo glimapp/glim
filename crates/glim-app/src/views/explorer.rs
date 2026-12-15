@@ -1643,7 +1643,7 @@ impl Explorer {
         {
             items.extend([(Some("File history"), Some(FileHistory)), (None, None)]);
         }
-        if is_dir && self.remote.is_none() {
+        if is_dir {
             items.push((Some("Open in New Workspace"), Some(OpenInNewWorkspace)));
         }
         items.extend([

@@ -670,6 +670,45 @@ impl Workspace {
         self.remote_dialog = Some(dialog);
         cx.notify();
     }
+    pub(super) fn open_remote_subfolder(
+        &mut self,
+        session: Session,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // Resolve symlinks on the server before deriving the workspace ID.
+        // Keep this independent of the active tab's download and save tasks.
+        let (cancel, guard) = Cancellation::task();
+        let work = cx.background_executor().spawn(async move {
+            let listing = session.list(&path, &cancel);
+            (session, listing)
+        });
+        self.remote_folder_task = Some(cx.spawn_in(window, async move |view, cx| {
+            let _guard = guard;
+            let (session, listing) = work.await;
+            let _ = view.update_in(cx, |view, window, cx| {
+                if crate::app::workspace_editors_locked(cx) || !view.is_visible_workspace(cx) {
+                    return;
+                }
+                match listing {
+                    Ok((root, entries)) => view.receive_remote_folder(
+                        session,
+                        FolderSnapshot { root, entries },
+                        false,
+                        window,
+                        cx,
+                    ),
+                    Err(error) => {
+                        view.remote_disconnected = !session.is_connected();
+                        view.error = Some(format!("{error:#}").into());
+                        cx.notify();
+                    }
+                }
+            });
+        }));
+    }
+
     fn receive_remote_folder(
         &mut self,
         session: Session,
@@ -691,6 +730,9 @@ impl Workspace {
             // Appending suspends and reads the current workspace. Release its
             // entity update before asking the window host to switch workspaces.
             window.defer(cx, move |window, cx| {
+                if crate::app::workspace_editors_locked(cx) {
+                    return;
+                }
                 let _ = host.update(cx, |host, cx| {
                     if host.slots.iter().any(|slot| slot.workspace.id == id) {
                         host.select(&id, window, cx);
