@@ -27,6 +27,7 @@ final class GlimUpdater: NSObject, SPUUserDriver, SPUUpdaterDelegate {
     var exitPermitted = false
     var needsQuitApproval = false
     var suppressTermination = false
+    var retriedTermination = false
     private static weak var quitGuard: GlimUpdater?
     private static var guardedClass: AnyClass?
     var pendingCancel = false
@@ -286,13 +287,13 @@ final class GlimUpdater: NSObject, SPUUserDriver, SPUUpdaterDelegate {
         case "install-approved":
             guard ["ready", "installing"].contains(phase) || needsApproval else { return }
             guard validateExit() else { needsApproval = false; return }
-            approved = true; needsApproval = false
+            approved = true; needsApproval = false; retriedTermination = false
             if let handler = delayedInstall { delayedInstall = nil; handler() }
             else if let handler = immediateInstall { immediateInstall = nil; handler() }
             else if choice != nil { resolve(.install) }
             else { needsApproval = true; updater?.checkForUpdates() }
-        case "withdraw-approval": approved = false; quitApproved = false; needsApproval = false; suppressTermination = true
-        case "approval-denied": approved = false; quitApproved = false; needsApproval = false
+        case "withdraw-approval": approved = false; quitApproved = false; needsApproval = false; retriedTermination = false; suppressTermination = true
+        case "approval-denied": approved = false; quitApproved = false; needsApproval = false; retriedTermination = false
         default: break
         }
     }
@@ -336,12 +337,22 @@ final class GlimUpdater: NSObject, SPUUserDriver, SPUUpdaterDelegate {
     }
     func showInstallingUpdate(withApplicationTerminated applicationTerminated: Bool, retryTerminatingApplication: @escaping () -> Void) {
         phase = "installing"
-        if !applicationTerminated { delayedInstall = retryTerminatingApplication }
+        if !applicationTerminated {
+            delayedInstall = retryTerminatingApplication
+            if approved && !retriedTermination {
+                retriedTermination = true
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.approved, let handler = self.delayedInstall else { return }
+                    self.delayedInstall = nil
+                    handler()
+                }
+            }
+        }
     }
     func showUpdateInstalledAndRelaunched(_ relaunched: Bool, acknowledgement: @escaping () -> Void) { acknowledgement() }
     func dismissUpdateInstallation() {
         cancel = nil; choice = nil; immediateInstall = nil; delayedInstall = nil
-        installOnQuit = false; needsApproval = false; approved = false; quitApproved = false
+        installOnQuit = false; needsApproval = false; approved = false; quitApproved = false; retriedTermination = false
         if !["error", "current", "cancelled"].contains(phase) { phase = "idle" }
     }
     func showUpdateInFocus() { attention &+= 1 }

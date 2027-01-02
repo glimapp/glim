@@ -119,6 +119,7 @@ impl UpdateState {
             }
             if self.exiting && !self.preparing && !self.snapshot.exit_requested {
                 self.exiting = false;
+                self.exit_started = None;
                 set_locked(false, cx);
             }
             cx.notify();
@@ -128,9 +129,10 @@ impl UpdateState {
 
         if self.exiting
             && !self.preparing
+            && self.snapshot.phase != "installing"
             && self
                 .exit_started
-                .is_some_and(|t| t.elapsed() > Duration::from_secs(15))
+                .is_some_and(|t| t.elapsed() > Duration::from_secs(30))
         {
             self.command("approval-denied");
             self.exiting = false;
